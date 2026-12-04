@@ -9,8 +9,15 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import threading
 
 AUTOINC = re.compile(r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT", re.I)
+
+# One connection pool per (database, schema): opening a fresh Postgres connection per request
+# costs a full TLS handshake, which is most of a second on a hosted database.
+_POOLS: dict = {}
+_POOL_LOCK = threading.Lock()
+_SCHEMAS_READY: set = set()
 
 
 def _to_pg(sql: str) -> str:
@@ -37,22 +44,42 @@ class Db:
         return f"postgres:{self.schema}" if self.dsn else str(self.path)
 
     def _ensure_schema(self):
+        key = (self.dsn, self.schema)
+        if key in _SCHEMAS_READY:
+            return
         con = self.connect()
         try:
             with con:
                 con.execute(f'CREATE SCHEMA IF NOT EXISTS "{self.schema}"')
+            _SCHEMAS_READY.add(key)
         finally:
             con.close()
+
+    def _pool(self):
+        key = (self.dsn, self.schema)
+        pool = _POOLS.get(key)
+        if pool is not None:
+            return pool
+        with _POOL_LOCK:
+            pool = _POOLS.get(key)
+            if pool is None:
+                from psycopg_pool import ConnectionPool  # imported only for a Postgres database
+
+                def configure(con):
+                    con.execute(f'SET search_path TO "{self.schema}"')
+                    con.commit()
+
+                pool = ConnectionPool(self.dsn, min_size=0, max_size=8, timeout=20,
+                                      kwargs={"autocommit": False}, configure=configure, open=True)
+                _POOLS[key] = pool
+        return pool
 
     def connect(self):
         if not self.dsn:
             return sqlite3.connect(str(self.path))
-        import psycopg  # imported only when a Postgres database is configured
-        con = psycopg.connect(self.dsn, autocommit=False)
-        with con.cursor() as cur:
-            cur.execute(f'SET search_path TO "{self.schema}"')
-        con.commit()
-        return PgConnection(con)
+        # close() on a pooled connection hands it back to the pool, so callers stay unchanged
+        pool = self._pool()
+        return PgConnection(pool.getconn(), pool)
 
 
 class PgCursor:
@@ -74,10 +101,17 @@ class PgCursor:
 
 
 class PgConnection:
-    """Looks enough like a sqlite3.Connection for db.py and auth.py."""
+    """Looks enough like a sqlite3.Connection for db.py and auth.py.
 
-    def __init__(self, con):
+    close() hands the connection back to the pool instead of dropping the socket: on a hosted
+    database a fresh connection costs a TLS handshake, and the app opens several per request.
+    """
+
+    multi_statement = True
+
+    def __init__(self, con, pool=None):
         self._con = con
+        self._pool = pool
 
     def execute(self, sql: str, params=()):
         cur = self._con.cursor()
@@ -107,4 +141,8 @@ class PgConnection:
         return False
 
     def close(self):
+        if self._pool is not None:
+            self._pool.putconn(self._con)
+            self._con = None
+            return
         self._con.close()

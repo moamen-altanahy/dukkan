@@ -39,8 +39,12 @@ def save(store: Store, path):
     try:
         with con:  # one transaction: full replace
             con.executescript(SCHEMA)
-            for table in ("accounts", "entries", "entry_lines", "products", "invoices", "invoice_lines", "returns", "return_lines"):
-                con.execute(f"DELETE FROM {table}")
+            # the whole shop is replaced on every save; Postgres does it in one round trip
+            if getattr(con, "multi_statement", False):
+                con.execute("; ".join(f"DELETE FROM {t}" for t in TABLES))
+            else:
+                for t in TABLES:
+                    con.execute(f"DELETE FROM {t}")
             con.executemany(
                 "INSERT INTO accounts VALUES (?,?,?)",
                 [(a.code, a.name, a.type) for a in store.ledger.accounts.values()],
@@ -112,13 +116,32 @@ def restore_rows(target, tables: dict):
         con.close()
 
 
+COLUMNS = {
+    "accounts": "code, name, type",
+    "entries": "id, date, description",
+    "entry_lines": "entry_id, account, debit, credit",
+    "products": "sku, name, price, cost, stock, tax_rate, name_ar",
+    "invoices": "id, date, customer, subtotal, vat, total",
+    "invoice_lines": "invoice_id, sku, name, qty, unit_price, subtotal, vat, total",
+    "returns": "id, invoice_id, date, subtotal, vat, refund",
+    "return_lines": "return_id, sku, qty",
+}
+_JSON_ROWS = "SELECT " + ", ".join(
+    "COALESCE((SELECT json_agg(json_build_array(" + COLUMNS[t] + ")) FROM " + t + "), '[]'::json)"
+    for t in TABLES)
+
+
 def load(path) -> Store:
+    from .sql import Db
     con = _connect(path)
     try:
-        con.executescript(SCHEMA)  # older database files predate the returns tables
-        rows = {t: con.execute(f"SELECT * FROM {t}").fetchall()
-                for t in ("accounts", "entries", "entry_lines", "products", "invoices", "invoice_lines",
-                          "returns", "return_lines")}
+        if isinstance(path, Db) and path.dsn:
+            # one round trip instead of nine: the whole shop comes back as JSON columns
+            row = con.execute(_JSON_ROWS).fetchone()
+            rows = {t: [list(r) for r in row[i]] for i, t in enumerate(TABLES)}
+        else:
+            con.executescript(SCHEMA)  # older database files predate the returns tables
+            rows = {t: con.execute(f"SELECT * FROM {t}").fetchall() for t in TABLES}
     finally:
         con.close()
     if not rows["accounts"]:

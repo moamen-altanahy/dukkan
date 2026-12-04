@@ -42,6 +42,9 @@ def _hash(password: str, salt: bytes) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS).hex()
 
 
+_INIT_DONE: set = set()
+
+
 class Auth:
     def __init__(self, path):
         from .sql import Db
@@ -50,8 +53,16 @@ class Auth:
         self.sessions: dict[str, tuple[str, str, float]] = {}
         self.fails: dict[str, tuple[int, float]] = {}
         self.lock = threading.Lock()
-        with self._con() as con:
-            con.executescript(SCHEMA)
+        key = str(self.path)
+        if key in _INIT_DONE:  # the tables are created once per database, not once per request
+            return
+        con = self._con()
+        try:
+            with con:
+                con.executescript(SCHEMA)
+            _INIT_DONE.add(key)
+        finally:
+            con.close()
 
     def _con(self):
         return self.db.connect() if self.db else sqlite3.connect(self.path)
@@ -79,6 +90,10 @@ class Auth:
                             (username, salt.hex(), _hash(password, salt), role))
         except sqlite3.IntegrityError:
             raise AuthError("username already exists")
+        except Exception as e:  # Postgres raises its own unique-violation type
+            if "duplicate key" in str(e) or "unique" in str(e).lower():
+                raise AuthError("username already exists")
+            raise
         finally:
             con.close()
 
