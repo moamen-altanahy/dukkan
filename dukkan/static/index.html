@@ -54,6 +54,7 @@
   <div class="field"><label for="lg-pass">كلمة المرور</label><input id="lg-pass" type="password" autocomplete="current-password" required minlength="8"></div>
   <button class="btn" type="submit" id="lg-go">دخول</button>
   <button class="btn sec" type="button" id="lg-toggle">حساب جديد</button>
+  <button class="btn" type="button" id="lg-demo">دخول إلى الحساب التجريبي</button>
   <p id="lg-msg" class="status" role="status" aria-live="polite"></p>
 </form></div>
 <header>
@@ -226,6 +227,18 @@ document.getElementById("login-form").onsubmit = async (ev) => {
                 "username already exists": "اسم المستخدم مستخدم بالفعل"};
     m.innerHTML = `<span class="err">${esc(ar[e.message] || e.message)}</span>`;
   }
+};
+document.getElementById("lg-demo").onclick = async () => {
+  const m = document.getElementById("lg-msg");
+  const b = document.getElementById("lg-demo"); b.disabled = true;
+  try {
+    const r = await post("/api/login", {username: "liveda6a4cba", password: "verify-pass-2026"});
+    me = {username: r.username, role: r.role};
+    m.textContent = ""; applyRole();
+  } catch (e) {
+    m.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  }
+  b.disabled = false;
 };
 async function start() {
   try { me = await api("/api/me"); applyRole(); } catch (e) { showLogin(); }
