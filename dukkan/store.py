@@ -104,19 +104,25 @@ class Cart:
 
 class Store:
     CHART = [
-        ("1000", "Cash on hand", "asset"),
-        ("1100", "Inventory", "asset"),
-        ("2000", "VAT payable", "liability"),
-        ("3000", "Owner's capital", "equity"),
-        ("4000", "Sales revenue", "revenue"),
-        ("5000", "Cost of goods sold", "expense"),
-        ("6000", "Operating expenses", "expense"),
+        ("1000", "النقدية بالصندوق", "asset"),
+        ("1100", "المخزون", "asset"),
+        ("2000", "ضريبة القيمة المضافة المستحقة", "liability"),
+        ("3000", "رأس مال المالك", "equity"),
+        ("4000", "إيرادات المبيعات", "revenue"),
+        ("5000", "تكلفة البضاعة المباعة", "expense"),
+        ("6000", "مصروفات التشغيل", "expense"),
     ]
+    OLD_NAMES = {"Cash on hand", "Inventory", "VAT payable", "Owner's capital",
+                 "Sales revenue", "Cost of goods sold", "Operating expenses"}
 
     def __init__(self, ledger: Ledger | None = None):
         self.ledger = ledger or Ledger()
         for code, name, t in self.CHART:
-            self.ledger.add_account(code, name, t)
+            existing = self.ledger.accounts.get(code)
+            if existing is None:
+                self.ledger.add_account(code, name, t)
+            elif existing.name in self.OLD_NAMES:
+                existing.name = name
         self.products: dict[str, Product] = {}
         self.invoices: list[Invoice] = []
         self.returns: list[dict] = []   # credit notes: {id, invoice_id, date, lines, refund}
