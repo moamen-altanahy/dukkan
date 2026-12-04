@@ -1,0 +1,87 @@
+{
+  "server": "http://127.0.0.1:8765",
+  "python_httpx": "0.28.1",
+  "steps": [
+    {
+      "invoices_in_shop": 0,
+      "create_invoice": {
+        "n": 60,
+        "p50_ms": 5.1,
+        "p95_ms": 7.0,
+        "max_ms": 9.4
+      },
+      "list_products": {
+        "n": 60,
+        "p50_ms": 2.1,
+        "p95_ms": 2.3,
+        "max_ms": 2.7
+      },
+      "income_statement": {
+        "n": 60,
+        "p50_ms": 2.3,
+        "p95_ms": 2.8,
+        "max_ms": 3.5
+      },
+      "analytics_summary": {
+        "n": 60,
+        "p50_ms": 2.4,
+        "p95_ms": 2.8,
+        "max_ms": 3.7
+      }
+    },
+    {
+      "invoices_in_shop": 200,
+      "create_invoice": {
+        "n": 60,
+        "p50_ms": 6.7,
+        "p95_ms": 7.5,
+        "max_ms": 8.1
+      },
+      "list_products": {
+        "n": 60,
+        "p50_ms": 2.0,
+        "p95_ms": 2.2,
+        "max_ms": 2.5
+      },
+      "income_statement": {
+        "n": 60,
+        "p50_ms": 2.6,
+        "p95_ms": 2.8,
+        "max_ms": 2.8
+      },
+      "analytics_summary": {
+        "n": 60,
+        "p50_ms": 3.0,
+        "p95_ms": 3.2,
+        "max_ms": 3.4
+      }
+    },
+    {
+      "invoices_in_shop": 1000,
+      "create_invoice": {
+        "n": 60,
+        "p50_ms": 16.7,
+        "p95_ms": 18.5,
+        "max_ms": 19.4
+      },
+      "list_products": {
+        "n": 60,
+        "p50_ms": 1.8,
+        "p95_ms": 2.1,
+        "max_ms": 2.6
+      },
+      "income_statement": {
+        "n": 60,
+        "p50_ms": 5.3,
+        "p95_ms": 5.6,
+        "max_ms": 6.7
+      },
+      "analytics_summary": {
+        "n": 60,
+        "p50_ms": 7.5,
+        "p95_ms": 7.8,
+        "max_ms": 8.8
+      }
+    }
+  ]
+}

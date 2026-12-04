@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دكان - إدارة محل</title>
+<style>
+  :root { --accent:#0f766e; --bg:#f8fafc; --card:#fff; --line:#e2e8f0; }
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; margin:0; background:var(--bg); color:#0f172a; }
+  header { background:var(--accent); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:20px; margin:0; }
+  nav button { background:none; border:1px solid #ffffff88; color:#fff; padding:6px 12px; margin-inline-start:6px; border-radius:6px; cursor:pointer; font-family:inherit; }
+  nav button.active { background:#fff; color:var(--accent); }
+  main { max-width:960px; margin:20px auto; padding:0 16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h3 { margin:0 0 4px; font-size:15px; }
+  .muted { color:#64748b; font-size:13px; }
+  button.buy { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 10px; cursor:pointer; margin-top:8px; font-family:inherit; }
+  button.buy:disabled { opacity:.45; cursor:not-allowed; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; }
+  th,td { text-align:right; padding:8px 10px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { background:#f1f5f9; }
+  #cartbar { position:sticky; bottom:0; background:#0f172a; color:#fff; padding:10px 20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  #cartbar button { background:#14b8a6; border:0; color:#042f2e; font-weight:600; padding:8px 16px; border-radius:6px; cursor:pointer; font-family:inherit; }
+  #customer { padding:8px; border-radius:6px; border:0; font-family:inherit; }
+  .stat { font-size:22px; font-weight:700; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .hidden { display:none; }
+  .ok { color:#4ade80; } .err { color:#f87171; }
+  .note { background:#fef9c3; border:1px solid #fde047; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:14px; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:6px; }
+  .field label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
+  .field input, .field select { width:100%; padding:9px 10px; border:1px solid #94a3b8; border-radius:6px; font-family:inherit; font-size:14px; background:#fff; }
+  .field input:focus, .field select:focus, button:focus-visible { outline:3px solid #14b8a6; outline-offset:1px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:10px 14px; cursor:pointer; font-family:inherit; font-size:14px; font-weight:600; }
+  .btn:hover { background:#115e59; }
+  main .ok { color:#166534; font-weight:600; } main .err { color:#b91c1c; font-weight:600; }
+  .status { min-height:1.6em; margin:8px 0 18px; }
+  #login { position:fixed; inset:0; background:#0f172a; display:flex; align-items:center; justify-content:center; z-index:10; }
+  #login.hidden { display:none; }
+  #login form { background:#fff; padding:24px; border-radius:12px; width:min(360px,92vw); display:grid; gap:12px; }
+  #userbar { color:#fff; font-size:13px; margin-inline-start:10px; }
+  #userbar button { background:none; border:1px solid #ffffff88; color:#fff; border-radius:6px; padding:4px 10px; cursor:pointer; font-family:inherit; }
+  .btn.sec { background:#475569; } .btn.sec:hover { background:#334155; }
+</style>
+</head>
+<body>
+<div id="login" class="hidden"><form id="login-form" autocomplete="on">
+  <h2 style="margin:0" id="lg-title">تسجيل الدخول</h2>
+  <p class="muted" style="margin:0">لكل مستخدم محله وبياناته الخاصة. أنشئ حسابًا جديدًا أو ادخل بحسابك.</p>
+  <div class="field"><label for="lg-user">اسم المستخدم</label><input id="lg-user" autocomplete="username" required></div>
+  <div class="field"><label for="lg-pass">كلمة المرور</label><input id="lg-pass" type="password" autocomplete="current-password" required minlength="8"></div>
+  <button class="btn" type="submit" id="lg-go">دخول</button>
+  <button class="btn sec" type="button" id="lg-toggle">حساب جديد</button>
+  <p id="lg-msg" class="status" role="status" aria-live="polite"></p>
+</form></div>
+<header>
+  <h1>دكان - إدارة محل</h1>
+  <nav>
+    <button data-tab="shop" class="active">المتجر</button>
+    <button data-tab="reports">التقارير</button>
+    <button data-tab="analytics">التحليلات</button>
+    <button data-tab="ops">المرتجعات والمخزون</button>
+    <button data-tab="admin">الإدارة</button>
+    <a href="/docs" target="_blank" rel="noopener" style="color:#fff;font-size:13px;margin-inline-start:8px">API docs</a> <span id="userbar"></span>
+  </nav>
+</header>
+<main>
+  <section id="shop">
+    <div id="empty" class="note hidden">محلك فارغ. أضف أصنافك من الإدارة، أو حمّل كتالوجًا تجريبيًا للتجربة (أصناف وأسعار ورأس مال افتراضية للعرض فقط، بدون أي فواتير).
+      <button class="btn" id="sample-btn" type="button">تحميل كتالوج تجريبي</button></div>
+    <div class="note">نسبة الضريبة (١٤٪ افتراضيًا، وقابلة للتعديل من الإدارة) افتراض توضيحي وليست التزامًا ضريبيًا مؤكدًا - بعض الأصناف معفاة في العينة.</div>
+    <div class="grid" id="products"></div>
+  </section>
+  <section id="reports" class="hidden">
+    <h2>قائمة الدخل</h2>
+    <table id="pl"></table>
+    <h2>ميزان المراجعة</h2>
+    <table id="tb"></table>
+  </section>
+  <section id="analytics" class="hidden">
+    <div class="row" id="stats"></div>
+    <h2>أعلى الأصناف إيرادًا</h2>
+    <table id="top"></table>
+    <h2>مخزون منخفض</h2>
+    <table id="low"></table>
+  </section>
+  <section id="ops" class="hidden">
+    <h2>تسجيل مرتجع من فاتورة</h2>
+    <form class="form" id="ret-form" autocomplete="off">
+      <div class="field"><label for="ret-inv">رقم الفاتورة</label><input id="ret-inv" type="number" min="1" step="1" required inputmode="numeric"></div>
+      <div class="field"><label for="ret-sku">الصنف المرتجع</label><select id="ret-sku" required><option value="">اختر الصنف</option></select></div>
+      <div class="field"><label for="ret-qty">الكمية المرتجعة</label><input id="ret-qty" type="number" min="1" step="1" value="1" required inputmode="numeric"></div>
+      <button class="btn" id="ret-go" type="submit">تسجيل المرتجع</button>
+    </form>
+    <p id="ret-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>إضافة مخزون (شراء من مورد)</h2>
+    <form class="form" id="rs-form" autocomplete="off">
+      <div class="field"><label for="rs-sku">الصنف</label><select id="rs-sku" required><option value="">اختر الصنف</option></select></div>
+      <div class="field"><label for="rs-qty">الكمية المشتراة</label><input id="rs-qty" type="number" min="1" step="1" value="1" required inputmode="numeric"></div>
+      <button class="btn" id="rs-go" type="submit">إضافة للمخزون</button>
+    </form>
+    <p id="rs-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>تسوية مخزون (جرد: تالف أو ناقص أو زيادة)</h2>
+    <form class="form" id="adj-form" autocomplete="off">
+      <div class="field"><label for="adj-sku">الصنف</label><select id="adj-sku" required><option value="">اختر الصنف</option></select></div>
+      <div class="field"><label for="adj-delta">التغيير (سالب = نقص)</label><input id="adj-delta" type="number" step="1" required inputmode="numeric"></div>
+      <div class="field"><label for="adj-why">السبب</label><input id="adj-why" required maxlength="100"></div>
+      <button class="btn" type="submit">تسجيل التسوية</button>
+    </form>
+    <p id="adj-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>آخر الفواتير</h2>
+    <table id="invs"></table>
+    <h2>تقييم المخزون بسعر التكلفة</h2>
+    <table id="stock"></table>
+    <p><a href="/api/export/invoices.csv" download>تصدير الفواتير (CSV)</a></p>
+  </section>
+  <section id="admin" class="hidden">
+    <div class="note">نسبة الضريبة هنا افتراض توضيحي وليست التزامًا ضريبيًا مؤكدًا. التغيير يسري على الأصناف الجديدة فقط، ولا يغير الفواتير السابقة.</div>
+    <h2>نسبة الضريبة الافتراضية</h2>
+    <form class="form" id="tax-form">
+      <div class="field"><label for="tax-rate">النسبة (مثال: 0.14 تعني ١٤٪)</label><input id="tax-rate" type="number" min="0" max="1" step="0.01" required></div>
+      <button class="btn" type="submit">حفظ</button>
+    </form>
+    <p id="tax-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>إضافة صنف جديد</h2>
+    <form class="form" id="np-form" autocomplete="off">
+      <div class="field"><label for="np-sku">الكود</label><input id="np-sku" required maxlength="32"></div>
+      <div class="field"><label for="np-name">الاسم (إنجليزي)</label><input id="np-name" required maxlength="80"></div>
+      <div class="field"><label for="np-ar">الاسم بالعربي</label><input id="np-ar" maxlength="80"></div>
+      <div class="field"><label for="np-price">سعر البيع (بدون ضريبة)</label><input id="np-price" type="number" min="0.01" step="0.01" required></div>
+      <div class="field"><label for="np-cost">التكلفة</label><input id="np-cost" type="number" min="0" step="0.01" required></div>
+      <div class="field"><label for="np-stock">الكمية الافتتاحية (تُسجل كشراء)</label><input id="np-stock" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label for="np-tax">الضريبة (اتركه فارغًا للافتراضي، 0 = معفى)</label><input id="np-tax" type="number" min="0" max="1" step="0.01"></div>
+      <button class="btn" type="submit">إضافة الصنف</button>
+    </form>
+    <p id="np-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>تعديل صنف</h2>
+    <form class="form" id="ep-form" autocomplete="off">
+      <div class="field"><label for="ep-sku">الصنف</label><select id="ep-sku" required><option value="">اختر الصنف</option></select></div>
+      <div class="field"><label for="ep-price">سعر البيع الجديد</label><input id="ep-price" type="number" min="0.01" step="0.01"></div>
+      <div class="field"><label for="ep-tax">الضريبة الجديدة</label><input id="ep-tax" type="number" min="0" max="1" step="0.01"></div>
+      <button class="btn" type="submit">حفظ التعديل</button>
+    </form>
+    <p id="ep-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>تسجيل مصروف</h2>
+    <form class="form" id="ex-form" autocomplete="off">
+      <div class="field"><label for="ex-desc">الوصف</label><input id="ex-desc" required maxlength="100"></div>
+      <div class="field"><label for="ex-amt">المبلغ</label><input id="ex-amt" type="number" min="0.01" step="0.01" required></div>
+      <button class="btn" type="submit">تسجيل المصروف</button>
+    </form>
+    <p id="ex-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>رأس مال المالك (إيداع نقدي)</h2>
+    <form class="form" id="cap-form">
+      <div class="field"><label for="cap-amt">المبلغ</label><input id="cap-amt" type="number" min="0.01" step="0.01" required></div>
+      <button class="btn" type="submit">تسجيل الإيداع</button>
+    </form>
+    <p id="cap-msg" class="status" role="status" aria-live="polite"></p>
+    <form class="form" id="pw-form">
+      <div class="field"><label for="pw-old">كلمة المرور الحالية</label><input id="pw-old" type="password" required autocomplete="current-password"></div>
+      <div class="field"><label for="pw-new">كلمة المرور الجديدة</label><input id="pw-new" type="password" minlength="8" required autocomplete="new-password"></div>
+      <button class="btn sec" type="submit">تغيير كلمة المرور</button>
+    </form>
+    <p id="pw-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>النسخ الاحتياطي والاستعادة</h2>
+    <div class="note">ملف النسخة الاحتياطية يحتوي على الحسابات المالية فاحفظه في مكان خاص. الاستعادة تستبدل الدفاتر الحالية (وتحفظ نسخة من الحالة السابقة تلقائيًا) .</div>
+    <form class="form" id="bk-form">
+      <a class="btn" href="/api/backup" download style="text-decoration:none;text-align:center">تنزيل نسخة احتياطية</a>
+      <div class="field"><label for="rs-file">ملف نسخة للاستعادة</label><input id="rs-file" type="file" accept=".db" required></div>
+      <button class="btn sec" type="submit">استعادة</button>
+    </form>
+    <p id="bk-msg" class="status" role="status" aria-live="polite"></p>
+    <h2>سجل العمليات</h2>
+    <table id="audit"></table>
+  </section>
+</main>
+<div id="cartbar">
+  <span id="cartcount">السلة: 0 صنف</span>
+  <input id="customer" placeholder="اسم العميل">
+  <button id="checkout">إتمام البيع</button>
+  <span id="msg"></span>
+</div>
+<script>
+const cart = {};
+const fmt = n => Number(n).toFixed(2) + " ج.م";
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let me = null;
+async function api(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({"X-Dukkan": "1"}, opts.headers || {});
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (r.status === 401 && path !== "/api/login") { showLogin(); }
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function showLogin() { me = null; document.getElementById("login").classList.remove("hidden"); }
+function applyRole() {
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("userbar").innerHTML = `${esc(me.username)} <button id="logout" type="button">خروج</button>`;
+  const lo = document.getElementById("logout");
+  if (lo) lo.onclick = async () => { try { await post("/api/logout", {}); } catch (e) {} location.reload(); };
+  loadProducts();
+}
+let signupMode = false;
+document.getElementById("lg-toggle").onclick = () => {
+  signupMode = !signupMode;
+  document.getElementById("lg-title").textContent = signupMode ? "إنشاء حساب جديد" : "تسجيل الدخول";
+  document.getElementById("lg-go").textContent = signupMode ? "إنشاء الحساب" : "دخول";
+  document.getElementById("lg-toggle").textContent = signupMode ? "عندي حساب" : "حساب جديد";
+  document.getElementById("lg-pass").autocomplete = signupMode ? "new-password" : "current-password";
+};
+document.getElementById("login-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const m = document.getElementById("lg-msg");
+  try {
+    const r = await post(signupMode ? "/api/signup" : "/api/login", {username: document.getElementById("lg-user").value, password: document.getElementById("lg-pass").value});
+    me = {username: r.username, role: r.role};
+    document.getElementById("lg-pass").value = ""; m.textContent = "";
+    applyRole();
+  } catch (e) {
+    const ar = {"wrong username or password": "اسم المستخدم أو كلمة المرور غير صحيحة",
+                "too many failed attempts, try again in a few minutes": "محاولات كثيرة فاشلة، حاول بعد بضع دقائق",
+                "username already exists": "اسم المستخدم مستخدم بالفعل"};
+    m.innerHTML = `<span class="err">${esc(ar[e.message] || e.message)}</span>`;
+  }
+};
+async function start() {
+  try { me = await api("/api/me"); applyRole(); } catch (e) { showLogin(); }
+}
+async function loadProducts() {
+  const products = await api("/api/products");
+  const el = document.getElementById("products");
+  el.innerHTML = "";
+  document.getElementById("empty").classList.toggle("hidden", products.length > 0);
+  for (const p of products) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<h3>${esc(p.name_ar || p.name)}</h3>
+      <div class="muted">${esc(p.name)} - ${esc(p.sku)}</div>
+      <div class="muted">المخزون: ${p.stock}${p.tax_rate == 0 ? " - معفي من الضريبة" : ""}</div>
+      <div><b>${fmt(p.price)}</b> <span class="muted">+ ضريبة</span></div>
+      <button class="buy" ${p.stock < 1 ? "disabled" : ""}>أضف إلى السلة</button>`;
+    card.querySelector("button").onclick = () => {
+      cart[p.sku] = (cart[p.sku] || 0) + 1;
+      document.getElementById("cartcount").textContent =
+        "السلة: " + Object.values(cart).reduce((a,b)=>a+b,0) + " صنف";
+    };
+    el.appendChild(card);
+  }
+}
+document.getElementById("checkout").onclick = async () => {
+  const msg = document.getElementById("msg");
+  try {
+    const items = Object.entries(cart).map(([sku, qty]) => ({sku, qty}));
+    const inv = await api("/api/orders", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({customer: document.getElementById("customer").value || "عميل نقدي", items}),
+    });
+    for (const k of Object.keys(cart)) delete cart[k];
+    document.getElementById("cartcount").textContent = "السلة: 0 صنف";
+    msg.innerHTML = `<span class="ok">فاتورة رقم ${inv.id}: ${fmt(inv.total)} (ضريبة ${fmt(inv.vat)})</span>`;
+    loadProducts();
+  } catch (e) {
+    msg.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  }
+};
+document.getElementById("sample-btn").onclick = async () => {
+  try { await post("/api/sample-data", {}); loadProducts(); } catch (e) { document.getElementById("msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+async function post(path, body) {
+  return api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+}
+async function loadOps() {
+  const v = await api("/api/reports/stock");
+  for (const id of ["ret-sku", "rs-sku", "adj-sku"]) {
+    const sel = document.getElementById(id), keep = sel.value;
+    sel.innerHTML = '<option value="">اختر الصنف</option>' +
+      v.rows.map(r => `<option value="${esc(r.sku)}">${esc(r.name)} (${esc(r.sku)})</option>`).join("");
+    sel.value = keep;
+  }
+  const invs = await api("/api/invoices");
+  document.getElementById("invs").innerHTML = "<tr><th>رقم</th><th>التاريخ</th><th>العميل</th><th>الأصناف</th><th>الإجمالي</th></tr>" +
+    (invs.map(i => `<tr><td>${i.id}</td><td>${esc(i.date)}</td><td>${esc(i.customer)}</td><td>${i.lines.map(l => esc(l.sku) + " x" + l.qty).join("، ")}</td><td>${fmt(i.total)}</td></tr>`).join("") || "<tr><td colspan='5'>لا فواتير بعد.</td></tr>");
+  document.getElementById("stock").innerHTML =
+    "<tr><th>الكود</th><th>الصنف</th><th>المخزون</th><th>التكلفة</th><th>القيمة</th></tr>" +
+    v.rows.map(r => `<tr><td>${esc(r.sku)}</td><td>${esc(r.name)}</td><td>${r.stock}</td><td>${fmt(r.cost)}</td><td>${fmt(r.value)}</td></tr>`).join("") +
+    `<tr><th colspan="4">الإجمالي</th><th>${fmt(v.total)}</th></tr>`;
+}
+document.getElementById("ret-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const m = document.getElementById("ret-msg");
+  try {
+    const sku = document.getElementById("ret-sku").value;
+    if (!sku) throw new Error("اختر الصنف المرتجع أولًا");
+    const r = await post("/api/returns", {invoice_id: Number(document.getElementById("ret-inv").value),
+      items: {[sku]: Number(document.getElementById("ret-qty").value)}});
+    m.innerHTML = `<span class="ok">تم المرتجع رقم ${r.id}، المبلغ المردود ${fmt(r.refund)}</span>`;
+    loadOps();
+  } catch (e) { m.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+document.getElementById("rs-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const m = document.getElementById("rs-msg");
+  try {
+    if (!document.getElementById("rs-sku").value) throw new Error("اختر الصنف أولًا");
+    const r = await post("/api/restock", {sku: document.getElementById("rs-sku").value,
+      qty: Number(document.getElementById("rs-qty").value)});
+    m.innerHTML = `<span class="ok">المخزون الآن ${r.stock}</span>`;
+    loadOps(); loadProducts();
+  } catch (e) { m.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+document.getElementById("adj-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const m = document.getElementById("adj-msg");
+  try {
+    if (!val("adj-sku")) throw new Error("اختر الصنف أولًا");
+    const r = await post("/api/stock/adjust", {sku: val("adj-sku"), delta: Number(val("adj-delta")), reason: val("adj-why")});
+    m.innerHTML = `<span class="ok">المخزون الآن ${r.stock}</span>`;
+    document.getElementById("adj-form").reset(); loadOps(); loadProducts();
+  } catch (e) { m.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+async function loadReports() {
+  const pl = await api("/api/reports/pl");
+  const typeAr = {revenue: "إيراد", expense: "مصروف"};
+  document.getElementById("pl").innerHTML =
+    "<tr><th>الحساب</th><th>النوع</th><th>المبلغ</th></tr>" +
+    pl.lines.map(l => `<tr><td>${esc(l.code)} ${esc(l.name)}</td><td>${typeAr[l.type] || l.type}</td><td>${fmt(l.amount)}</td></tr>`).join("") +
+    `<tr><th colspan="2">صافي الدخل</th><th>${fmt(pl.net_income)}</th></tr>`;
+  const tb = await api("/api/reports/trial-balance");
+  document.getElementById("tb").innerHTML =
+    "<tr><th>الحساب</th><th>مدين</th><th>دائن</th></tr>" +
+    tb.map(r => `<tr><td>${esc(r.code)} ${esc(r.name)}</td><td>${r.debit ? fmt(r.debit) : ""}</td><td>${r.credit ? fmt(r.credit) : ""}</td></tr>`).join("");
+}
+async function loadAnalytics() {
+  const s = await api("/api/analytics/summary");
+  document.getElementById("stats").innerHTML = [
+    ["عدد الفواتير", s.invoice_count], ["الإيراد شامل الضريبة", fmt(s.revenue_incl_vat)],
+    ["صافي الدخل", fmt(s.net_income)], ["النقدية", fmt(s.cash)], ["ضريبة مستحقة", fmt(s.vat_owed)],
+  ].map(([k,v]) => `<div class="card"><div class="muted">${k}</div><div class="stat">${v}</div></div>`).join("");
+  document.getElementById("top").innerHTML =
+    "<tr><th>الصنف</th><th>الكمية</th><th>الإيراد</th></tr>" +
+    s.top_products.map(p => `<tr><td>${esc(p.name)}</td><td>${p.qty}</td><td>${fmt(p.revenue)}</td></tr>`).join("");
+  document.getElementById("low").innerHTML =
+    "<tr><th>الكود</th><th>الصنف</th><th>المتبقي</th></tr>" +
+    (s.stock_alerts.map(p => `<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${p.stock}</td></tr>`).join("") ||
+     "<tr><td colspan='3'>المخزون بحالة جيدة.</td></tr>");
+}
+async function loadAdmin() {
+  const [set, prods, audit] = await Promise.all([api("/api/settings"), api("/api/products"), api("/api/audit")]);
+  document.getElementById("tax-rate").value = set.default_tax_rate;
+  const sel = document.getElementById("ep-sku"), keep = sel.value;
+  sel.innerHTML = '<option value="">اختر الصنف</option>' + prods.map(p => `<option value="${esc(p.sku)}">${esc(p.name)} (${esc(p.sku)})</option>`).join("");
+  sel.value = keep;
+  document.getElementById("audit").innerHTML = "<tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>تفاصيل</th></tr>" +
+    audit.map(a => `<tr><td>${esc(a.ts)}</td><td>${esc(a.user)}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join("");
+}
+function form(id, msg, fn) {
+  document.getElementById(id).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const m = document.getElementById(msg);
+    try { m.innerHTML = `<span class="ok">${esc(await fn())}</span>`; loadAdmin(); loadProducts(); }
+    catch (e) { m.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+}
+const val = id => document.getElementById(id).value;
+form("tax-form", "tax-msg", async () => { await post("/api/settings", {default_tax_rate: val("tax-rate")}); return "تم حفظ النسبة الافتراضية"; });
+form("np-form", "np-msg", async () => {
+  const b = {sku: val("np-sku"), name: val("np-name"), name_ar: val("np-ar"), price: val("np-price"), cost: val("np-cost"), stock: Number(val("np-stock") || 0)};
+  if (val("np-tax") !== "") b.tax_rate = val("np-tax");
+  await post("/api/products", b); document.getElementById("np-form").reset(); return "تمت إضافة الصنف";
+});
+form("ep-form", "ep-msg", async () => {
+  if (!val("ep-sku")) throw new Error("اختر الصنف أولًا");
+  const b = {sku: val("ep-sku")};
+  if (val("ep-price") !== "") b.price = val("ep-price");
+  if (val("ep-tax") !== "") b.tax_rate = val("ep-tax");
+  if (Object.keys(b).length < 2) throw new Error("أدخل السعر أو الضريبة الجديدة");
+  await post("/api/products/update", b); return "تم تعديل الصنف (الفواتير السابقة لا تتغير)";
+});
+form("ex-form", "ex-msg", async () => { await post("/api/expenses", {description: val("ex-desc"), amount: val("ex-amt")}); document.getElementById("ex-form").reset(); return "تم تسجيل المصروف"; });
+form("cap-form", "cap-msg", async () => { await post("/api/capital", {amount: val("cap-amt")}); document.getElementById("cap-form").reset(); return "تم تسجيل رأس المال"; });
+form("pw-form", "pw-msg", async () => { await post("/api/password", {old_password: val("pw-old"), new_password: val("pw-new")}); document.getElementById("pw-form").reset(); return "تم تغيير كلمة المرور"; });
+form("bk-form", "bk-msg", async () => {
+  const f = document.getElementById("rs-file").files[0];
+  if (!f) throw new Error("اختر ملف النسخة أولًا");
+  if (!confirm("ستستبدل الدفاتر الحالية بمحتوى هذا الملف. هل أنت متأكد؟")) throw new Error("تم الإلغاء");
+  const r = await api("/api/restore", {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: f});
+  return `تمت الاستعادة: ${r.restored_invoices} فاتورة. الحالة السابقة محفوظة باسم ${r.previous_state_saved_as}`;
+});
+for (const b of document.querySelectorAll("nav button[data-tab]")) {
+  b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    for (const s of document.querySelectorAll("main section")) s.classList.add("hidden");
+    document.getElementById(b.dataset.tab).classList.remove("hidden");
+    if (b.dataset.tab === "reports") loadReports();
+    if (b.dataset.tab === "analytics") loadAnalytics();
+    if (b.dataset.tab === "ops") loadOps();
+    if (b.dataset.tab === "admin") loadAdmin();
+  };
+}
+start();
+</script>
+</body>
+</html>

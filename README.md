@@ -1,0 +1,215 @@
+# Dukkan · دكان
+
+A small-store management system for an Egyptian grocery shop: sales, stock, returns and
+double-entry books in one place, with a web UI, a documented API and real user accounts.
+
+The name is the everyday Egyptian word for a small shop. The problem it solves is the one
+every neighbourhood shop has: the till, the stock and the books are three different
+notebooks, and at the end of the month nobody can say what the shop actually earned.
+
+**Live app:** <https://dukkan.onrender.com> · **API docs:** <https://dukkan.onrender.com/docs>
+
+![Login](docs/screenshots/01-login.png)
+
+## What it does
+
+| Area | What you get |
+| --- | --- |
+| Sales | Cart, checkout, tax-inclusive invoice. An order that would oversell fails and changes nothing. |
+| Returns | Return against an invoice, limited to what was actually sold and not already returned. Stock goes back, the ledger is reversed. |
+| Stock | Products with cost, price and tax; supplier restock; count corrections (write-off / found stock) that post to the books. |
+| Books | Real double-entry ledger. Every sale, purchase, expense and owner deposit posts a balanced journal entry. Trial balance and income statement are derived from it. |
+| Reports | Income statement, trial balance, stock valuation at cost, sales summary, top products, low-stock alerts, CSV export of invoices. |
+| Accounts | Email-free signup with username and password. Every account gets its own shop: its own books, products, invoices. |
+| Audit | Every write is logged with user, action and detail; last 50 shown in the app. |
+
+![Shop](docs/screenshots/02-shop-empty-catalog.png)
+
+## Architecture
+
+```
+                    ┌──────────────────────────────┐
+   browser  ───────►│  FastAPI app (dukkan/api.py) │
+   (Arabic RTL UI,  │  session cookie auth         │
+    /docs, OpenAPI) │  validation · rate limits    │
+                    └───────┬──────────────┬───────┘
+                            │              │
+              ┌─────────────▼───┐   ┌──────▼─────────────────┐
+              │  Shop (per user)│   │  Accounts (auth, audit)│
+              │  Store: catalog │   │  users, sessions, log  │
+              │  cart, invoices │   └──────┬─────────────────┘
+              │  returns, stock │          │
+              │  Ledger (double │          │
+              │  entry, VAT)    │          │
+              └─────────┬───────┘          │
+                        │                  │
+              ┌─────────▼──────────────────▼─────────┐
+              │  Persistence (dukkan/sql.py, db.py)  │
+              │  DATABASE_URL set → Postgres,        │
+              │  one schema per shop                 │
+              │  unset → SQLite file per shop (dev)  │
+              └──────────────────────────────────────┘
+```
+
+The business logic (`dukkan/store.py`, `dukkan/ledger.py`) knows nothing about HTTP or
+about which database is underneath. The API layer only validates input, picks the right
+shop and serialises. That is why the same tests pass on SQLite and on Postgres.
+
+## Data model
+
+Each shop is an isolated set of tables (a Postgres schema, or one SQLite file in development):
+
+| Table | Holds |
+| --- | --- |
+| `accounts` | Chart of accounts: code, name, type (asset / liability / equity / revenue / expense). |
+| `journal` | Journal entries and their lines: account code, debit, credit. Debits must equal credits per entry. |
+| `products` | SKU, names (Arabic + English), cost, price, `tax_rate` per product, stock quantity. |
+| `invoices` | Invoice header: number, date, customer, subtotal, VAT, total. |
+| `invoice_lines` | SKU, quantity, unit price at the time of sale (old invoices keep their prices when a product changes). |
+| `returns` | Credit notes: which invoice, which lines, how much was refunded. |
+| `settings` | Default tax rate for new products. |
+
+`accounts`, `users`, `sessions` and `audit_log` live in a separate accounts schema/database
+file: one login can only ever reach its own shop.
+
+Money is stored as `REAL` and rounded to 2 decimals on write; VAT is calculated per line and
+summed, which is what the shop's receipts do.
+
+## API
+
+Full, always-current documentation with request bodies, parameters and example responses:
+**`/docs`** (Swagger UI) and **`/openapi.json`**.
+
+Conventions:
+
+- Every write endpoint requires the header `X-Dukkan: 1` (a cheap guard against accidental
+  form posts from other origins) and a session cookie from `/api/signup` or `/api/login`.
+- Errors are always JSON: `{"error": "..."}`. Validation failures return `422` with
+  `{"error": "invalid request", "details": [...]}`.
+- Write endpoints are rate limited per session (default 60 per minute); signup and login are
+  limited per IP. Exceeding a limit returns `429` with a `Retry-After` header. Limits are
+  configurable with `DUKKAN_WRITE_LIMIT`, `DUKKAN_SIGNUP_LIMIT`, `DUKKAN_LOGIN_LIMIT`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Liveness and version |
+| POST | `/api/signup` · `/api/login` · `/api/logout` | Account session |
+| GET | `/api/me` | Current user |
+| POST | `/api/password` | Change password |
+| GET | `/api/products` | Catalog with current stock |
+| POST | `/api/products` · `/api/products/update` | Add / edit a product |
+| POST | `/api/orders` | Create an invoice (checks stock, posts to the ledger) |
+| GET | `/api/invoices` | Last 25 invoices |
+| GET | `/api/returns` · POST `/api/returns` | List / record a return |
+| POST | `/api/restock` | Buy stock from a supplier |
+| POST | `/api/stock/adjust` | Correct stock after a count |
+| POST | `/api/expenses` · `/api/capital` | Operating expense / owner deposit |
+| GET | `/api/reports/pl` · `/api/reports/trial-balance` · `/api/reports/stock` | Financial reports |
+| GET | `/api/analytics/summary` | Sales summary, top products, low stock |
+| GET | `/api/export/invoices.csv` | CSV export |
+| GET | `/api/backup` · POST `/api/restore` | Download / restore a shop |
+| GET | `/api/settings` · POST `/api/settings` | Default tax rate |
+| GET | `/api/audit` | Last 50 actions |
+| POST | `/api/sample-data` | Load a sample catalog into an empty shop |
+
+![Invoice](docs/screenshots/03-invoice-created.png)
+![Reports](docs/screenshots/05-reports.png)
+
+## Running it
+
+```bash
+pip install -r requirements.txt
+uvicorn dukkan.api:app --reload          # http://127.0.0.1:8000
+```
+
+Without `DATABASE_URL` the app keeps each shop in `data/shops/<username>.db` (SQLite) and
+accounts in `data/accounts.db`. That is the local development mode; it needs no database server.
+
+Hosted, it uses Postgres instead: set `DATABASE_URL=postgresql://...` and every shop gets its
+own schema (`shop_<username>`) on that one database, created on first signup. Nothing else
+changes. On Render the start command is:
+
+```bash
+uvicorn dukkan.api:app --host 0.0.0.0 --port $PORT
+```
+
+Environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | unset (SQLite) | Postgres connection string |
+| `DUKKAN_DATA` | `data` | Where SQLite files live when no database URL is set |
+| `DUKKAN_WRITE_LIMIT` | `60` | Writes per minute per session |
+| `DUKKAN_SIGNUP_LIMIT` | `10` | Signups per hour per IP |
+| `DUKKAN_LOGIN_LIMIT` | `30` | Logins per 5 minutes per IP |
+| `DUKKAN_NO_AUTOAPP` | unset | `1` stops the module from building the app at import (used by tests) |
+
+## Tests
+
+```bash
+python -m pytest -q tests              # 60 tests (the 2 Postgres tests are skipped)
+DUKKAN_TEST_PG=postgresql://... python -m pytest -q tests/test_postgres.py
+```
+
+62 tests: API endpoints (auth, products, invoices, returns, stock, reports, rate limits,
+validation errors), business rules (cannot oversell, cannot over-return, stock never negative,
+every journal entry balances, trial balance balances, old invoices keep old prices) and
+persistence (state survives a reload). The two Postgres tests are skipped unless `DUKKAN_TEST_PG` holds a connection string. They
+sign up, sell, build a fresh app process and read the invoice back, then export a backup,
+wipe the shop and restore it from that file.
+
+## Performance
+
+Measured with `bench/benchmark.py`: one uvicorn worker, 60 requests per endpoint after 20 warm-up,
+local machine, shop of 0 / 200 / 1000 invoices. Milliseconds, p50 / p95.
+
+| Invoices in the shop | Create invoice | List products | Income statement | Analytics |
+| --- | --- | --- | --- | --- |
+| 0 | 5.1 / 7.0 | 2.1 / 2.3 | 2.3 / 2.8 | 2.4 / 2.8 |
+| 200 | 6.7 / 7.5 | 2.0 / 2.2 | 2.6 / 2.8 | 3.0 / 3.2 |
+| 1000 | 16.7 / 18.5 | 1.8 / 2.1 | 5.3 / 5.6 | 7.5 / 7.8 |
+
+Reads stay flat because reports are computed from the ledger in memory. **Writes grow with the
+size of the shop** (5 ms → 17 ms) because a save currently writes the whole shop snapshot. That
+is fine for a shop with a few thousand invoices and it is the first thing I would change: append
+journal lines and invoice rows incrementally instead of rewriting everything.
+
+Health check: 1.4 ms p50.
+
+## Notes and limits
+
+- **The catalog that ships with the app is sample data** (`POST /api/sample-data`): real
+  Egyptian grocery items with plausible prices, so the demo is not empty. It is not a real
+  shop's inventory, and the sample button never creates invoices.
+- **Tax is illustrative.** The 14% default is a sample assumption, not verified Egyptian tax
+  law. Every product carries its own `tax_rate`, so exempt items (sugar in the sample data) work.
+- Session cookies are `HttpOnly`; passwords are stored as salted PBKDF2 hashes. There is no
+  password reset by email, because accounts deliberately have no email address.
+- Single process, in-process lock around writes: correct for one worker. More than one worker
+  needs the lock moved into the database.
+
+## What I would do next
+
+1. **Incremental persistence** instead of whole-shop saves (the write numbers above).
+2. **Barcode scanning** on the sell screen, which is how these shops actually work.
+3. **Supplier ledger**: purchases on account, not only cash restocks.
+4. **Daily Z-report** printed or sent as an image to the owner's phone.
+5. **Postgres row-level security** instead of schema-per-shop once there are hundreds of shops.
+
+## Layout
+
+```
+dukkan/api.py        FastAPI app: routes, validation, rate limits, error handlers
+dukkan/store.py      Catalog, cart, checkout, returns, stock rules
+dukkan/ledger.py     Double-entry ledger, trial balance, income statement
+dukkan/analytics.py  Sales summary, top products, low-stock alerts
+dukkan/auth.py       Users, sessions, audit log
+dukkan/db.py         Snapshot save/load of a shop
+dukkan/sql.py        SQLite/Postgres seam (placeholder translation, schema per shop)
+dukkan/seed.py       Sample catalog
+dukkan/backup.py     Backup and restore
+dukkan/static/       Arabic RTL single-page UI
+tests/               API, business rules, persistence, Postgres
+bench/               Timed benchmark used for the numbers above
+demo/record.py       Records the demo video and screenshots in a real browser
+```

@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"></head><body>
+<h1>Dukkan · دكان</h1>
+<p class="sub">Small-store management system for an Egyptian grocery shop. Python, FastAPI, Postgres. Built from my earlier Dukkan project (v4.1) and taken to a live, multi-user web app.</p>
+
+<h2>The problem</h2>
+<p>A neighbourhood shop keeps three records: the till, a stock notebook, and the books. They never agree. At the end of the month the owner cannot say what the shop actually earned, which items make money, or how much tax is owed, because the only number anyone trusts is the cash in the drawer. Adding a second person behind the counter makes it worse: there is no record of who did what.</p>
+
+<h2>What I built</h2>
+<p>One web app where a sale, a return, a restock and an expense all post to a real double-entry ledger, and every account gets its own shop. Arabic right-to-left interface, a documented JSON API, and a session login. An order that would oversell is refused before anything is written; a return is capped at what was sold and not already returned; stock never goes negative.</p>
+
+<h2>Decisions and why</h2>
+<ul>
+<li><b>A real ledger, not a running total.</b> Every transaction is a balanced journal entry, so the trial balance proves the books add up. Returns and stock write-offs post balanced reversals instead of being subtracted from a single "sales" number. This is what makes the income statement trustworthy.</li>
+<li><b>One Postgres schema per shop on one database.</b> Isolation without a tenant column in every query, and one shop can be backed up, restored or deleted on its own. Locally the same code runs on SQLite files, so the project needs no database server to develop.</li>
+<li><b>API first, UI as one consumer.</b> Every route is documented at <code>/docs</code> with parameters and an example response. The owner's next device (a barcode scanner at the counter) can talk to the same API without touching the interface.</li>
+<li><b>Refuse bad input at the edge.</b> Stock checks happen inside a lock before any write; validation errors return JSON with the field list; writes are rate limited per session and signups per IP.</li>
+</ul>
+
+<h2>Result, measured</h2>
+<div class="kpi">
+  <div><b>61</b><span>automated tests passing</span></div>
+  <div><b>36</b><span>documented API routes</span></div>
+  <div><b>5.1 ms</b><span>p50 to create an invoice (empty shop)</span></div>
+  <div><b>1.4 ms</b><span>p50 health check</span></div>
+</div>
+<table>
+<tr><th>Invoices in the shop</th><th>Create invoice (p50 / p95)</th><th>List products</th><th>Income statement</th><th>Sales summary</th></tr>
+<tr><td>0</td><td>5.1 / 7.0 ms</td><td>2.1 / 2.3 ms</td><td>2.3 / 2.8 ms</td><td>2.4 / 2.8 ms</td></tr>
+<tr><td>200</td><td>6.7 / 7.5 ms</td><td>2.0 / 2.2 ms</td><td>2.6 / 2.8 ms</td><td>3.0 / 3.2 ms</td></tr>
+<tr><td>1000</td><td>16.7 / 18.5 ms</td><td>1.8 / 2.1 ms</td><td>5.3 / 5.6 ms</td><td>7.5 / 7.8 ms</td></tr>
+</table>
+<p style="margin-top:2mm">One uvicorn worker, 60 requests per endpoint after 20 warm-up, on my machine. Reads stay flat because reports are computed from the ledger in memory. Writes grow with the size of the shop (5 ms to 17 ms) because a save writes the whole shop snapshot. That is the first thing I would change: append journal lines incrementally instead of rewriting everything.</p>
+
+<p><span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">Postgres</span><span class="tag">Double-entry ledger</span><span class="tag">Arabic RTL UI</span><span class="tag">OpenAPI</span></p>
+
+<div class="foot">Live app: dukkan.onrender.com · API docs: /docs · Source: public Hugging Face repository · The shipped catalog is sample data with plausible Egyptian grocery prices; it is not a real shop's inventory. The 14% tax rate is a sample assumption, not verified tax law.</div>
+</body></html>
