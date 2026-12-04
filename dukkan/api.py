@@ -91,11 +91,12 @@ class App:
     def shop(self, username: str) -> Shop:
         if not re.fullmatch(r"[a-z0-9_.]{3,32}", username):
             raise HTTPException(400, "bad username")
+        if self.url:
+            # On the hosted database every request reads the shop fresh: several app instances
+            # can serve the same shop, so a cached copy in one instance would go stale.
+            return Shop(Db(dsn=self.url, schema="shop_" + username + _tag()))
         if username not in self.shops:
-            if self.url:
-                self.shops[username] = Shop(Db(dsn=self.url, schema="shop_" + username + _tag()))
-            else:
-                self.shops[username] = Shop(self.dir / "shops" / f"{username}.db")
+            self.shops[username] = Shop(self.dir / "shops" / f"{username}.db")
         return self.shops[username]
 
 
