@@ -235,3 +235,7 @@ tests/               API, business rules, persistence, Postgres
 bench/               Timed benchmark used for the numbers above
 demo/record.py       Records the demo video and screenshots in a real browser
 ```
+
+## Deployment
+
+Pushes to `main` build and deploy to production on Vercel automatically.
