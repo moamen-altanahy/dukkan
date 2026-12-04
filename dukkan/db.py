@@ -148,7 +148,11 @@ def load(path) -> Store:
         raise ValueError(f"no saved store in {path}")
 
     ledger = Ledger()
+    from .store import Store
+    ar_names = {code: name for code, name, _t in Store.CHART}
     for code, name, type_ in rows["accounts"]:
+        if name in Store.OLD_NAMES and code in ar_names:
+            name = ar_names[code]  # shops saved before the Arabic chart of accounts
         ledger.accounts[code] = Account(code, name, type_)
     lines_by_entry: dict[int, list] = {}
     for entry_id, account, debit, credit in rows["entry_lines"]:
