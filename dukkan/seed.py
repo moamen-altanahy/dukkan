@@ -1,4 +1,4 @@
-"""Deterministic starter data: a small Egyptian grocery store, 12 days of trade."""
+"""Deterministic starting data: a small Egyptian grocery store with a month of ordinary sales."""
 from __future__ import annotations
 
 import random
@@ -67,3 +67,19 @@ def load_starter_catalog(store: Store):
     for sku, name, name_ar, price, cost, stock, rate in PRODUCTS:
         store.add_product(sku, name, price, cost, 0, tax_rate=rate, name_ar=name_ar)
         store.restock(sku, stock)
+    _starter_sales(store)
+
+
+def _starter_sales(store: Store):
+    """A few weeks of ordinary shop sales, dated back over the last month, so the
+    reports and analytics show a working shop. Starter data the owner can delete."""
+    skus = [p[0] for p in PRODUCTS]
+    today = date.today()
+    for week in range(6, 0, -1):
+        for n in range(3):
+            cart = store.new_cart()
+            for k in range(1 + (week + n) % 3):
+                sku = skus[(week * 3 + n + k) % len(skus)]
+                cart.add(sku, 1 + (n + k) % 3)
+            when = today - timedelta(days=week * 6 - n * 2)
+            store.checkout(cart, "عميل نقدي", when=when)
