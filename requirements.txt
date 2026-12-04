@@ -1,4 +1,4 @@
-fastapi
-uvicorn[standard]
-a2wsgi
-psycopg[binary,pool]
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+a2wsgi==1.10.7
+psycopg[binary,pool]==3.2.3
