@@ -7,7 +7,7 @@ The name is the everyday Egyptian word for a small shop. The problem it solves i
 every neighbourhood shop has: the till, the stock and the books are three different
 notebooks, and at the end of the month nobody can say what the shop actually earned.
 
-**Live app:** <https://dukkan.onrender.com> · **API docs:** <https://dukkan.onrender.com/docs>
+**Live app:** <https://dukkan-tan.vercel.app> · **API docs:** <https://dukkan-tan.vercel.app/docs>
 
 ![Login](docs/screenshots/01-login.png)
 
@@ -127,11 +127,18 @@ accounts in `data/accounts.db`. That is the local development mode; it needs no 
 
 Hosted, it uses Postgres instead: set `DATABASE_URL=postgresql://...` and every shop gets its
 own schema (`shop_<username>`) on that one database, created on first signup. Nothing else
-changes. On Render the start command is:
+changes.
+
+The live deployment runs as one Vercel Python function: `api/index.py` imports the app and
+`vercel.json` sends every path to it, so the API, `/docs` and the Arabic UI are all the same
+function. The database is a Neon Postgres project. Deploy with:
 
 ```bash
-uvicorn dukkan.api:app --host 0.0.0.0 --port $PORT
+vercel deploy --prod        # DATABASE_URL set as a production environment variable
 ```
+
+A serverless filesystem is read-only and does not survive between requests, which is exactly
+why the hosted app keeps everything in Postgres and SQLite is only the local mode.
 
 Environment variables:
 
@@ -160,8 +167,20 @@ wipe the shop and restore it from that file.
 
 ## Performance
 
-Measured with `bench/benchmark.py`: one uvicorn worker, 60 requests per endpoint after 20 warm-up,
-local machine, shop of 0 / 200 / 1000 invoices. Milliseconds, p50 / p95.
+Measured with `bench/benchmark.py`, milliseconds, p50 / p95.
+
+**Against the live deployment** (12 requests per endpoint after warm-up, from my machine over the
+internet; function in Washington DC, database in Ohio):
+
+| Invoices in the shop | Create invoice | List products | Income statement | Analytics |
+| --- | --- | --- | --- | --- |
+| 0 | 485 / 496 | 182 / 190 | 176 / 192 | 177 / 197 |
+| 20 | 484 / 492 | 180 / 185 | 175 / 191 | 181 / 221 |
+
+Health check: 102 ms p50, 146 ms p95. That includes the network round trip to the host.
+
+**On this machine, one uvicorn worker on SQLite** (60 requests per endpoint, shop of
+0 / 200 / 1000 invoices), which is what the code itself costs without the network:
 
 | Invoices in the shop | Create invoice | List products | Income statement | Analytics |
 | --- | --- | --- | --- | --- |
@@ -170,11 +189,10 @@ local machine, shop of 0 / 200 / 1000 invoices. Milliseconds, p50 / p95.
 | 1000 | 16.7 / 18.5 | 1.8 / 2.1 | 5.3 / 5.6 | 7.5 / 7.8 |
 
 Reads stay flat because reports are computed from the ledger in memory. **Writes grow with the
-size of the shop** (5 ms → 17 ms) because a save currently writes the whole shop snapshot. That
-is fine for a shop with a few thousand invoices and it is the first thing I would change: append
-journal lines and invoice rows incrementally instead of rewriting everything.
-
-Health check: 1.4 ms p50.
+size of the shop** (5 ms → 17 ms locally) because a save writes the whole shop snapshot. Hosted,
+that becomes about half a second per write. It is fine for a shop with a few thousand invoices
+and it is the first thing I would change: append journal lines and invoice rows incrementally
+instead of rewriting everything.
 
 ## Notes and limits
 
@@ -185,12 +203,16 @@ Health check: 1.4 ms p50.
   law. Every product carries its own `tax_rate`, so exempt items (sugar in the sample data) work.
 - Session cookies are `HttpOnly`; passwords are stored as salted PBKDF2 hashes. There is no
   password reset by email, because accounts deliberately have no email address.
-- Single process, in-process lock around writes: correct for one worker. More than one worker
-  needs the lock moved into the database.
+- Writes are serialised by an in-process lock. That is correct for one process, and the hosted
+  app runs one function per instance, so two instances writing the same shop at the same moment
+  are not serialised. A Postgres advisory lock per shop is the fix, and it is on the list below.
+- The free host sleeps after a period of inactivity, so the first request after a pause takes a
+  few seconds while the function starts.
 
 ## What I would do next
 
-1. **Incremental persistence** instead of whole-shop saves (the write numbers above).
+1. **Incremental persistence** instead of whole-shop saves (the write numbers above), plus a
+   Postgres advisory lock per shop so several instances can write safely.
 2. **Barcode scanning** on the sell screen, which is how these shops actually work.
 3. **Supplier ledger**: purchases on account, not only cash restocks.
 4. **Daily Z-report** printed or sent as an image to the owner's phone.

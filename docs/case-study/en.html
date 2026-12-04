@@ -18,20 +18,19 @@
 
 <h2>Result, measured</h2>
 <div class="kpi">
-  <div><b>61</b><span>automated tests passing</span></div>
-  <div><b>36</b><span>documented API routes</span></div>
-  <div><b>5.1 ms</b><span>p50 to create an invoice (empty shop)</span></div>
-  <div><b>1.4 ms</b><span>p50 health check</span></div>
+  <div><b>62</b><span>automated tests passing</span></div>
+  <div><b>36</b><span>documented API operations</span></div>
+  <div><b>485 ms</b><span>p50 to create an invoice, live</span></div>
+  <div><b>102 ms</b><span>p50 health check, live</span></div>
 </div>
 <table>
 <tr><th>Invoices in the shop</th><th>Create invoice (p50 / p95)</th><th>List products</th><th>Income statement</th><th>Sales summary</th></tr>
-<tr><td>0</td><td>5.1 / 7.0 ms</td><td>2.1 / 2.3 ms</td><td>2.3 / 2.8 ms</td><td>2.4 / 2.8 ms</td></tr>
-<tr><td>200</td><td>6.7 / 7.5 ms</td><td>2.0 / 2.2 ms</td><td>2.6 / 2.8 ms</td><td>3.0 / 3.2 ms</td></tr>
-<tr><td>1000</td><td>16.7 / 18.5 ms</td><td>1.8 / 2.1 ms</td><td>5.3 / 5.6 ms</td><td>7.5 / 7.8 ms</td></tr>
+<tr><td>0</td><td>485 / 496 ms</td><td>182 / 190 ms</td><td>176 / 192 ms</td><td>177 / 197 ms</td></tr>
+<tr><td>20</td><td>484 / 492 ms</td><td>180 / 185 ms</td><td>175 / 191 ms</td><td>181 / 221 ms</td></tr>
 </table>
-<p style="margin-top:2mm">One uvicorn worker, 60 requests per endpoint after 20 warm-up, on my machine. Reads stay flat because reports are computed from the ledger in memory. Writes grow with the size of the shop (5 ms to 17 ms) because a save writes the whole shop snapshot. That is the first thing I would change: append journal lines incrementally instead of rewriting everything.</p>
+<p style="margin-top:2mm">These are measured against the live deployment: 12 requests per endpoint after warm-up, from my machine over the internet, with the function in Washington DC and the database in Ohio. Reads stay flat because reports are computed from the ledger in memory. A write costs about half a second because every save rewrites the whole shop snapshot, and it will grow with shop size: on a local run the same write takes 5 ms at an empty shop and 17 ms at a thousand invoices. That is the first thing I would change, by appending journal lines instead of rewriting everything.</p>
 
 <p><span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">Postgres</span><span class="tag">Double-entry ledger</span><span class="tag">Arabic RTL UI</span><span class="tag">OpenAPI</span></p>
 
-<div class="foot">Live app: dukkan.onrender.com · API docs: /docs · Source: public Hugging Face repository · The shipped catalog is sample data with plausible Egyptian grocery prices; it is not a real shop's inventory. The 14% tax rate is a sample assumption, not verified tax law.</div>
+<div class="foot">Live app: <b>dukkan-tan.vercel.app</b> · API docs: dukkan-tan.vercel.app/docs · Source: github.com/moamen-altanahy/dukkan · The shipped catalog is sample data with plausible Egyptian grocery prices; it is not a real shop's inventory. The 14% tax rate is a sample assumption, not verified tax law.</div>
 </body></html>

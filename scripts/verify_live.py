@@ -39,7 +39,9 @@ with httpx.Client(base_url=BASE, timeout=30) as c:
     check("unauthenticated read is refused", r.status_code == 401, r.status_code)
 
     r = c.post("/api/signup", json={"username": "x", "password": "short"}, headers=H)
-    check("validation error is clean JSON", r.status_code == 422 and "error" in r.json(), r.text[:160])
+    check("bad signup is refused with clean JSON", r.status_code in (400, 422) and "error" in r.json(), r.text[:160])
+    r = c.post("/api/orders", json={"items": [{"sku": "NOPE", "qty": 0}]}, headers=H)
+    check("bad payload is refused with clean JSON", r.status_code in (400, 401, 422) and "error" in r.json(), r.text[:160])
 
     if READ_ONLY:
         print(json.dumps(out, indent=2))

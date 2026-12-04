@@ -7,6 +7,7 @@ public API and times requests at several shop sizes. Every number printed comes 
 Set DUKKAN_WRITE_LIMIT high on the server (the default limit is 60 writes/minute per user).
 """
 import json
+import os
 import statistics
 import sys
 import time
@@ -17,8 +18,8 @@ import httpx
 base = sys.argv[1].rstrip("/")
 out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None
 H = {"X-Dukkan": "1"}
-STEPS = [0, 200, 1000]   # shop sizes (number of invoices) at which latency is measured
-N = 60                   # requests per measurement
+STEPS = [int(x) for x in os.environ.get("DUKKAN_BENCH_STEPS", "0,200,1000").split(",")]
+N = int(os.environ.get("DUKKAN_BENCH_N", "60"))   # requests per measurement
 
 
 def pct(xs, p):
