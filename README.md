@@ -197,7 +197,7 @@ instead of rewriting everything.
 ## Notes and limits
 
 - **The catalog that ships with the app is sample data** (`POST /api/sample-data`): real
-  Egyptian grocery items with plausible prices, so the demo is not empty. It is not a real
+  Egyptian grocery items with plausible prices, so the shop is not empty. It is not a real
   shop's inventory, and the sample button never creates invoices.
 - **Tax is illustrative.** The 14% default is a sample assumption, not verified Egyptian tax
   law. Every product carries its own `tax_rate`, so exempt items (sugar in the sample data) work.
@@ -233,7 +233,7 @@ dukkan/backup.py     Backup and restore
 dukkan/static/       Arabic RTL single-page UI
 tests/               API, business rules, persistence, Postgres
 bench/               Timed benchmark used for the numbers above
-demo/record.py       Records the demo video and screenshots in a real browser
+demo/record.py       Records the walkthrough video and screenshots in a real browser
 ```
 
 ## Deployment
