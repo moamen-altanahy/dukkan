@@ -1,6 +1,6 @@
 """Drive the running app in a real browser, record a video with Arabic captions and save screenshots.
 
-    python demo/record.py https://your-host.example /downloads/out
+    python screens/record.py https://your-host.example /downloads/out
 
 Needs: pip install playwright, and Google Chrome installed. Creates a throwaway account.
 """
@@ -10,8 +10,8 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
-USER = "demo" + uuid.uuid4().hex[:6]
-PW = "demo-pass-2026"
+USER = "review" + uuid.uuid4().hex[:6]
+PW = "review-pass-2026"
 LOG = {}
 
 CAP_JS = """
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.click("#lg-go")
     page.wait_for_selector("#empty:not(.hidden)")
     cap(page, "دخلت. المحل فاضي. هحمّل كتالوج تجريبي: أصناف وأسعار افتراضية، من غير أي فواتير.", 4200)
-    page.click("#sample-btn")
+    page.click("#starter-btn")
     page.wait_for_selector("#products .card")
     page.wait_for_timeout(600)
     page.screenshot(path=f"{OUT}/02-shop-empty-catalog.png")
@@ -105,6 +105,6 @@ with sync_playwright() as p:
     ctx.close()
     vid = page.video.path()
     b.close()
-os.replace(vid, f"{OUT}/dukkan-demo.webm")
+os.replace(vid, f"{OUT}/dukkan-walkthrough.webm")
 json.dump({"user": USER, **LOG}, open(f"{OUT}/run-log.json", "w"), ensure_ascii=False, indent=2)
 print(json.dumps(LOG, ensure_ascii=False))

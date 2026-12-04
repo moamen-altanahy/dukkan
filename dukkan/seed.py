@@ -1,4 +1,4 @@
-"""Deterministic sample data: a small Egyptian grocery store, 12 days of trade."""
+"""Deterministic starter data: a small Egyptian grocery store, 12 days of trade."""
 from __future__ import annotations
 
 import random
@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from .store import Store
 
 # sku, name, Arabic name, sell price EGP (ex tax), cost EGP, opening stock, tax rate
-# Tax rates here are illustrative sample assumptions, NOT verified Egyptian tax rules.
+# Tax rates here are illustrative assumptions, NOT verified Egyptian tax rules.
 PRODUCTS = [
     ("RICE5",   "Rice 5kg",         "\u0623\u0631\u0632 5 \u0643\u062c\u0645",          165, 120, 40, "0.14"),
     ("OIL1",    "Sunflower oil 1L", "\u0632\u064a\u062a \u0639\u0628\u0627\u062f \u0627\u0644\u0634\u0645\u0633 1 \u0644\u062a\u0631", 78, 60, 60, "0.14"),
@@ -61,8 +61,8 @@ def build_seeded_store(today: date | None = None) -> Store:
 
 
 def load_starter_catalog(store: Store):
-    """Sample starter catalog for a new empty shop: products, opening capital and opening stock.
-    No invoices are invented. Every number here is sample data the owner can change."""
+    """Starting catalog for a new empty shop: products, opening capital and opening stock.
+    No invoices are invented. Every number here is starter data the owner can change."""
     store.owner_investment(50000)
     for sku, name, name_ar, price, cost, stock, rate in PRODUCTS:
         store.add_product(sku, name, price, cost, 0, tax_rate=rate, name_ar=name_ar)

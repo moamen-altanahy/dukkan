@@ -309,7 +309,7 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
     def signup(c: Creds, request: Request, response: Response):
         with LOCK:
             if state.accounts.user_count() >= MAX_USERS:
-                raise HTTPException(403, "registration is closed on this demo")
+                raise HTTPException(403, "registration is closed on this instance")
             state.accounts.create_user(c.username, c.password, "owner")
             name = c.username.strip().lower()
             state.shop(name)  # creates the empty shop file
@@ -515,15 +515,15 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
             shop.meta.log(name, "settings", f"default_tax_rate {rate} (illustrative; new products only)")
             return {"default_tax_rate": rate}
 
-    @app.post("/api/sample-data", status_code=201, tags=["Settings"], summary="Load a sample catalog into an empty shop (no invoices)", responses=merge(ex(201, {"products": 10}), ex(400, {"error": "sample data can only be loaded into an empty shop"}), ERR429))
-    def sample(sh=Depends(shop_of)):
+    @app.post("/api/starter-data", status_code=201, tags=["Settings"], summary="Load a starter catalog into an empty shop (no invoices)", responses=merge(ex(201, {"products": 10}), ex(400, {"error": "the starter catalog can only be loaded into an empty shop"}), ERR429))
+    def starter(sh=Depends(shop_of)):
         shop, name = sh
         with LOCK:
             if shop.store.products or shop.store.invoices or shop.store.ledger.entries:
-                raise StoreError("sample data can only be loaded into an empty shop")
+                raise StoreError("the starter catalog can only be loaded into an empty shop")
             load_starter_catalog(shop.store)
             shop.save()
-            shop.meta.log(name, "sample_data", "starter catalog loaded")
+            shop.meta.log(name, "starter_catalog", "starter catalog loaded")
             return {"products": len(shop.store.products)}
 
     @app.post("/api/restore", status_code=201, tags=["Settings"], summary="Replace this shop with an uploaded backup file", responses=merge(ex(201, {"restored_invoices": 12, "products": 10, "previous_state_saved_as": "dukkan-20261204-101500-pre-restore.db"}), ex(400, {"error": "this is not a Dukkan database file"})))

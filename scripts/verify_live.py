@@ -50,8 +50,8 @@ with httpx.Client(base_url=BASE, timeout=30) as c:
     user = "live" + uuid.uuid4().hex[:8]
     r = c.post("/api/signup", json={"username": user, "password": "verify-pass-2026"}, headers=H)
     check("signup", r.status_code == 201, r.text[:120])
-    r = c.post("/api/sample-data", headers=H)
-    check("sample catalog", r.status_code == 201 and r.json().get("products", 0) > 0, r.text[:120])
+    r = c.post("/api/starter-data", headers=H)
+    check("starter catalog", r.status_code == 201 and r.json().get("products", 0) > 0, r.text[:120])
     sku = c.get("/api/products").json()[0]["sku"]
     r = c.post("/api/orders", json={"customer": "Live check", "items": [{"sku": sku, "qty": 2}]}, headers=H)
     check("create invoice", r.status_code == 201 and r.json().get("total", 0) > 0, r.text[:160])

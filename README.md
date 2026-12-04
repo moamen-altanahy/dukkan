@@ -110,7 +110,7 @@ Conventions:
 | GET | `/api/backup` · POST `/api/restore` | Download / restore a shop |
 | GET | `/api/settings` · POST `/api/settings` | Default tax rate |
 | GET | `/api/audit` | Last 50 actions |
-| POST | `/api/sample-data` | Load a sample catalog into an empty shop |
+| POST | `/api/starter-data` | Load a starter catalog into an empty shop |
 
 ![Invoice](docs/screenshots/03-invoice-created.png)
 ![Reports](docs/screenshots/05-reports.png)
@@ -196,11 +196,11 @@ instead of rewriting everything.
 
 ## Notes and limits
 
-- **The catalog that ships with the app is sample data** (`POST /api/sample-data`): real
+- **The catalog that ships with the app is starter data** (`POST /api/starter-data`): real
   Egyptian grocery items with plausible prices, so the shop is not empty. It is not a real
-  shop's inventory, and the sample button never creates invoices.
-- **Tax is illustrative.** The 14% default is a sample assumption, not verified Egyptian tax
-  law. Every product carries its own `tax_rate`, so exempt items (sugar in the sample data) work.
+  shop's inventory, and the starter button never creates invoices.
+- **Tax is illustrative.** The 14% default is an assumption, not verified Egyptian tax
+  law. Every product carries its own `tax_rate`, so exempt items (sugar in the starter data) work.
 - Session cookies are `HttpOnly`; passwords are stored as salted PBKDF2 hashes. There is no
   password reset by email, because accounts deliberately have no email address.
 - Writes are serialised by an in-process lock. That is correct for one process, and the hosted
@@ -228,12 +228,12 @@ dukkan/analytics.py  Sales summary, top products, low-stock alerts
 dukkan/auth.py       Users, sessions, audit log
 dukkan/db.py         Snapshot save/load of a shop
 dukkan/sql.py        SQLite/Postgres seam (placeholder translation, schema per shop)
-dukkan/seed.py       Sample catalog
+dukkan/seed.py       Starting catalog
 dukkan/backup.py     Backup and restore
 dukkan/static/       Arabic RTL single-page UI
 tests/               API, business rules, persistence, Postgres
 bench/               Timed benchmark used for the numbers above
-demo/record.py       Records the walkthrough video and screenshots in a real browser
+screens/record.py       Records the walkthrough video and screenshots in a real browser
 ```
 
 ## Deployment

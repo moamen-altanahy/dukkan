@@ -235,10 +235,10 @@ class ProductTests(ApiCase):
 
 class SampleAndBackupTests(ApiCase):
     def test_sample_catalog_only_into_empty_shop(self):
-        self.assertEqual(self.post("/api/sample-data").status_code, 400)  # alice already has data
+        self.assertEqual(self.post("/api/starter-data").status_code, 400)  # alice already has data
         bob = new_client(self.tmp.name)
         signup(bob, "bobby")
-        r = self.post("/api/sample-data", client=bob)
+        r = self.post("/api/starter-data", client=bob)
         self.assertEqual(r.status_code, 201)
         self.assertEqual(bob.get("/api/invoices").json(), [])  # no invented sales
         self.assertTrue(self.tb_balanced(bob))

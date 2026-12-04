@@ -33,7 +33,7 @@ def test_signup_write_and_read_back_after_restart(monkeypatch):
     c = TestClient(api.make_app("/tmp/dukkan-pg-test-" + tag))
     h = {"X-Dukkan": "1"}
     assert c.post("/api/signup", json={"username": "shop" + tag, "password": "pass1234"}, headers=h).status_code == 201
-    assert c.post("/api/sample-data", headers=h).status_code == 201
+    assert c.post("/api/starter-data", headers=h).status_code == 201
     sku = c.get("/api/products").json()[0]["sku"]
     r = c.post("/api/orders", json={"customer": "Test", "items": [{"sku": sku, "qty": 2}]}, headers=h)
     assert r.status_code == 201 and r.json()["total"] > 0
@@ -53,7 +53,7 @@ def test_backup_and_restore_json_roundtrip(monkeypatch):
     c = TestClient(api.make_app("/tmp/dukkan-pg-test-" + tag))
     h = {"X-Dukkan": "1"}
     assert c.post("/api/signup", json={"username": "bak" + tag, "password": "pass1234"}, headers=h).status_code == 201
-    assert c.post("/api/sample-data", headers=h).status_code == 201
+    assert c.post("/api/starter-data", headers=h).status_code == 201
     sku = c.get("/api/products").json()[0]["sku"]
     c.post("/api/orders", json={"customer": "Test", "items": [{"sku": sku, "qty": 1}]}, headers=h)
 

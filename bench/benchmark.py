@@ -2,7 +2,7 @@
 
     python bench/benchmark.py http://127.0.0.1:8000 [--out bench/results.json]
 
-Signs up a throwaway account, loads the sample catalog, then creates invoices through the
+Signs up a throwaway account, loads the starter catalog, then creates invoices through the
 public API and times requests at several shop sizes. Every number printed comes from this run.
 Set DUKKAN_WRITE_LIMIT high on the server (the default limit is 60 writes/minute per user).
 """
@@ -42,7 +42,7 @@ def main():
     name = "bench" + uuid.uuid4().hex[:8]
     r = c.post("/api/signup", json={"username": name, "password": "bench-pass-123"}, headers=H)
     assert r.status_code == 201, r.text
-    assert c.post("/api/sample-data", json={}, headers=H).status_code == 201
+    assert c.post("/api/starter-data", json={}, headers=H).status_code == 201
     # plenty of stock so sales never fail
     assert c.post("/api/restock", json={"sku": "PASTA500", "qty": 100000}, headers=H).status_code == 201
     assert c.post("/api/capital", json={"amount": 100000000}, headers=H).status_code == 201

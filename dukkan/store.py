@@ -13,7 +13,7 @@ import itertools
 
 from .ledger import Ledger, Line
 
-# Illustrative tax assumption for sample data only. This is NOT verified
+# Illustrative tax assumption for starter data only. This is NOT verified
 # Egyptian tax compliance: real rates vary by item and some items are exempt.
 # Each product carries its own rate so exempt/zero-rated items are supported.
 DEFAULT_TAX_RATE = Decimal("0.14")
