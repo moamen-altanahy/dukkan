@@ -10,6 +10,7 @@ import os
 import re
 import tempfile
 import threading
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -33,6 +34,7 @@ STATIC = Path(__file__).parent / "static"
 COOKIE = "dukkan_session"
 MAX_USERS = int(os.environ.get("DUKKAN_MAX_USERS", "500"))
 MAX_RESTORE = 20_000_000
+MAX_INVOICE_PAGE = 200
 LOCK = threading.RLock()
 
 
@@ -240,6 +242,12 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
     async def _restore_err(request, exc):
         return JSONResponse({"error": str(exc)}, 400)
 
+    @app.exception_handler(Exception)
+    async def _unhandled(request, exc):
+        rid = getattr(request.state, "request_id", "")
+        return JSONResponse({"error": "internal error", "request_id": rid}, 500,
+                            headers={"X-Request-ID": rid, "X-Content-Type-Options": "nosniff"})
+
     @app.exception_handler(StarletteHTTPException)
     async def _http_err(request, exc):
         return JSONResponse({"error": exc.detail if isinstance(exc.detail, str) else "request failed"}, exc.status_code)
@@ -260,11 +268,28 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         fwd = request.headers.get("x-forwarded-for")
         return (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?"))
 
+    def rid_headers(rid: str) -> dict:
+        """The headers every response carries, including the id that ties a report to a request."""
+        return {
+            "X-Request-ID": rid,
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+            "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+            "Cache-Control": "no-store",
+        }
+
     @app.middleware("http")
     async def _headers(request: Request, call_next):
+        rid = request.headers.get("x-request-id") or ""
+        if not re.fullmatch(r"[A-Za-z0-9._-]{6,64}", rid):
+            rid = uuid.uuid4().hex
+        request.state.request_id = rid
         if request.method == "POST":
             if request.headers.get("X-Dukkan") != "1":
-                return JSONResponse({"error": "missing X-Dukkan header"}, 403)  # blocks cross-site form posts
+                return JSONResponse({"error": "missing X-Dukkan header", "request_id": rid}, 403,
+                                    headers=rid_headers(rid))  # blocks cross-site form posts
             path = request.url.path
             if path == "/api/signup":
                 key, limit, window = "signup:" + client_ip(request), SIGNUP_LIMIT, 3600
@@ -275,11 +300,14 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
             wait = limiter.allow(key, limit, window)
             if wait:
                 what = "write requests" if key.startswith("write") else "attempts"
-                return JSONResponse({"error": f"too many {what}, slow down", "retry_after_seconds": int(wait) + 1}, 429,
-                                    headers={"Retry-After": str(int(wait) + 1)})
+                headers = rid_headers(rid)
+                headers["Retry-After"] = str(int(wait) + 1)
+                return JSONResponse({"error": f"too many {what}, slow down",
+                                     "retry_after_seconds": int(wait) + 1,
+                                     "request_id": rid}, 429, headers=headers)
         resp = await call_next(request)
-        resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Cache-Control"] = "no-store"
+        for key, value in rid_headers(rid).items():
+            resp.headers[key] = value
         return resp
 
     def user(request: Request) -> dict:
@@ -353,9 +381,10 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
             return sh[0].store.catalog()
 
     @app.get("/api/invoices", tags=["Sales"], summary="Last 25 invoices, newest first", responses=ex(200, [INVOICE]))
-    def invoices(sh=Depends(shop_of)):
+    def invoices(limit: int = 25, sh=Depends(shop_of)):
+        n = max(1, min(int(limit), MAX_INVOICE_PAGE))
         with LOCK:
-            return [i.to_dict() for i in sh[0].store.invoices[-25:]][::-1]
+            return [i.to_dict() for i in sh[0].store.invoices[-n:]][::-1]
 
     @app.get("/api/returns", tags=["Sales"], summary="All returns (credit notes)", responses=ex(200, [{"id": 1, "invoice_id": 7, "date": "2026-12-04", "lines": {"RICE5": 1}, "subtotal": 165.0, "vat": 23.1, "refund": 188.1}]))
     def returns(sh=Depends(shop_of)):
@@ -378,9 +407,14 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
             return sh[0].store.stock_valuation()
 
     @app.get("/api/analytics/summary", tags=["Reports"], summary="Sales summary, top products, low-stock alerts", responses=ex(200, {"invoice_count": 1, "returns_count": 0, "revenue_incl_vat": 376.2, "net_income": 90.0, "cash": 50376.2, "inventory_value": 4560.0, "vat_owed": 46.2, "top_products": [{"name": "Rice 5kg", "qty": 2, "revenue": 376.2}], "stock_alerts": []}))
-    def summary(sh=Depends(shop_of)):
+    def summary(section: str = "", sh=Depends(shop_of)):
         with LOCK:
-            return analytics.summary(sh[0].store)
+            data = analytics.summary(sh[0].store)
+        if section:
+            if section not in data:
+                raise HTTPException(400, "unknown section; available: " + ", ".join(sorted(data)))
+            return {section: data[section]}
+        return data
 
     @app.get("/api/settings", tags=["Settings"], summary="Read the default tax rate", responses=ex(200, {"default_tax_rate": 0.14}))
     def get_settings(sh=Depends(shop_of)):

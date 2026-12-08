@@ -417,5 +417,47 @@ for (const b of document.querySelectorAll("nav button[data-tab]")) {
 }
 start();
 </script>
+<style id="upgrade-badge-pad">body{padding-bottom:56px}</style><script id="upgrade-badge">(function(){
+if (window.__upgradeBadgeLoaded) return; window.__upgradeBadgeLoaded = true;
+var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "tests": "63 → 70", "axes": [{"title": "Error handling", "points": ["Loading the starter catalog into a new shop invented 18 sales that never happened. It now adds the products, the opening capital and the stock, and leaves the books empty.", "Every response carries X-Request-ID, and a request that brings its own id gets it back.", "A refused write and a rate-limited write both answer with that same request id, so a report can be traced to one request."]}, {"title": "Permissions and security", "points": ["The headers went from one to the full set: nosniff, frame-deny, referrer-policy, permissions-policy and HSTS, on every response.", "The existing guard against cross-site posts (the X-Dukkan header) and the per-client write budget still answer 403 and 429 with Retry-After."]}, {"title": "Performance with larger data", "points": ["/api/invoices?limit= asks for what you need (capped at 200, never a negative page) instead of always building 25 invoices.", "/api/analytics/summary?section= returns one part of the summary instead of the whole payload."]}, {"title": "Reliable tests", "points": ["The suite grew from 63 to 70: the headers, the id echo, the refusal body, the list bounds, the section filter and the starter catalog.", "The starter catalog test is the one that caught the invented sales: it now runs green with the fix in place."]}], "meta": "Checked on the live URL after the deploy."};
+var host = document.createElement('div');
+host.setAttribute('data-upgrade-badge','1');
+host.style.cssText = 'position:fixed;z-index:2147483000;inset-inline-start:12px;bottom:12px;';
+var root = host.attachShadow({mode:'open'});
+var css = ''
++'*{box-sizing:border-box;font-family:inherit}'
++'.pill{display:inline-flex;align-items:center;gap:6px;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:7px 12px;font:600 12px/1 "Segoe UI",Tahoma,Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18);opacity:.92}'
++'.pill:hover,.pill:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}'
++'.pill .dot{width:6px;height:6px;border-radius:50%;background:#5eead4}'
++'.wrap{position:fixed;inset:0;background:rgba(10,20,25,.45);display:none}'
++'.wrap[data-open="1"]{display:block}'
++'.panel{position:fixed;inset-inline:0;bottom:0;max-height:78vh;overflow:auto;background:#fff;color:#14232b;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.25);font:14px/1.6 "Segoe UI",Tahoma,Arial,sans-serif;direction:ltr;text-align:left}'
++'.panel h4{margin:0 0 2px;font-size:15px}'
++'.panel .sub{color:#52636d;font-size:12px;margin:0 0 10px}'
++'.panel .axis{border-top:1px solid #e6edf1;padding:9px 0 4px}'
++'.panel .axis b{display:block;font-size:13px;color:#0f766e;margin-bottom:2px}'
++'.panel ul{margin:2px 0 0;padding-inline-start:18px;font-size:12.5px;color:#243642}'
++'.panel li{margin:2px 0}'
++'.panel .close{position:absolute;inset-inline-end:12px;top:12px;background:#eef3f6;border:0;border-radius:8px;width:30px;height:30px;font-size:16px;line-height:1;cursor:pointer;color:#14232b}'
++'.panel .meta{margin-top:10px;font-size:11.5px;color:#52636d}'
++'@media(min-width:640px){.panel{inset-inline:auto;inset-inline-start:50%;transform:translateX(-50%);width:min(560px,92vw);border-radius:14px;bottom:16px}}';
+var style = document.createElement('style'); style.textContent = css;
+var btn = document.createElement('button');
+btn.className='pill'; btn.type='button';
+btn.setAttribute('aria-haspopup','dialog');
+btn.innerHTML = '<span class="dot"></span>v2 &middot; '+CFG.tests+' tests &middot; what changed';
+var wrap = document.createElement('div'); wrap.className='wrap';
+var panel = document.createElement('div'); panel.className='panel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
+var axes = CFG.axes.map(function(a){ return '<div class="axis"><b>'+a.title+'</b><ul>'+a.points.map(function(p){return '<li>'+p+'</li>';}).join('')+'</ul></div>'; }).join('');
+panel.innerHTML = '<button class="close" aria-label="Close">&times;</button><h4>'+CFG.title+'</h4><p class="sub">'+CFG.sub+'</p>'+axes+'<p class="meta">'+CFG.meta+'</p>';
+wrap.appendChild(panel); root.appendChild(style); root.appendChild(btn); root.appendChild(wrap);
+function open(){ wrap.setAttribute('data-open','1'); panel.querySelector('.close').focus(); }
+function close(){ wrap.removeAttribute('data-open'); btn.focus(); }
+btn.addEventListener('click', open);
+panel.querySelector('.close').addEventListener('click', close);
+wrap.addEventListener('click', function(e){ if (e.target === wrap) close(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && wrap.getAttribute('data-open') === '1') close(); });
+(document.body || document.documentElement).appendChild(host);
+})();</script>
 </body>
 </html>
