@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: '1.2.0'
+      RATE_LIMIT: '100000'
+      GIT_COMMIT: ${{ github.sha }}
+      ENV: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov coverage httpx
+
+      - name: Tests with coverage
+        run: |
+          coverage run -m pytest -q --junitxml=junit.xml
+          coverage json -o coverage.json
+          coverage report
+
+      - name: Start the app
+        run: |
+          python -m uvicorn dukkan.api:app --host 127.0.0.1 --port 8000 > /tmp/app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8000/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "app did not become healthy"; tail -40 /tmp/app.log; exit 1
+
+      - name: End-to-end checks against the running app
+        run: python tests/e2e_http.py http://127.0.0.1:8000 2>&1 | tee e2e.log
+
+      - name: Load test (p95 budget 2000 ms)
+        env:
+          LOAD_URL: http://127.0.0.1:8000/health
+          LOAD_REQUESTS: '200'
+          LOAD_CONCURRENCY: '10'
+          LOAD_OUT: load-results.json
+          LOAD_P95_BUDGET_MS: '2000'
+        run: node scripts/load-test.mjs
+
+      - name: Write the status numbers from this run
+        run: |
+          python status_report.py \
+            --coverage coverage.json \
+            --junit junit.xml \
+            --load load-results.json \
+            --e2e e2e.log \
+            --out status.json
+
+      - name: Stop the app and show its log
+        if: always()
+        run: tail -30 /tmp/app.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            coverage.json
+            junit.xml
+            load-results.json
+            e2e.log
+            status.json
+
+      - name: Commit the status file so the deployment shows this run
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          git config user.name "ci-status"
+          git config user.email "ci-status@users.noreply.github.com"
+          git add status.json
+          git diff --staged --quiet || git commit -m "chore(status): numbers from run ${{ github.run_id }} [skip ci]"
+          git push

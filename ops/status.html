@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Status · Dukkan: Small-Store Management System</title>
+<style>
+  :root{
+    --bg:#0b1120; --panel:#111a2e; --line:#1f2b45; --text:#e8eefc; --muted:#94a3b8;
+    --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --accent:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 18px 64px}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+  h1{font-size:24px;margin:0;letter-spacing:-.01em}
+  .ar{direction:rtl;color:var(--muted);font-size:13px;margin:2px 0 22px}
+  .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0 8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h2{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .big{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+  .sub{color:var(--muted);font-size:13px;margin-top:6px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+  td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  td:first-child{color:var(--muted);width:44%}
+  ul{margin:8px 0 0;padding-left:18px}
+  li{margin:5px 0}
+  .foot{margin-top:26px;color:var(--muted);font-size:12.5px}
+  code{background:#0f172a;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Production status · Dukkan: Small-Store Management System</h1>
+    <span class="pill" id="health-pill"><span class="dot" id="health-dot"></span><span id="health-text">checking…</span></span>
+  </header>
+  <p class="ar">حالة التشغيل الحقيقية: عدد الاختبارات وتغطيتها، آخر تشغيل للتكامل المستمر، صحة الخدمة، ووقت الاستجابة المقاس.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Tests passed</h2>
+      <div class="big" id="tests-total">—</div>
+      <div class="sub" id="tests-split">unit · integration · end-to-end</div>
+    </div>
+    <div class="card">
+      <h2>Coverage (lines)</h2>
+      <div class="big" id="coverage">—</div>
+      <div class="sub" id="coverage-sub">measured by the runner</div>
+    </div>
+    <div class="card">
+      <h2>Response time p95</h2>
+      <div class="big" id="p95">—</div>
+      <div class="sub" id="load-sub">load test</div>
+    </div>
+    <div class="card">
+      <h2>Health check</h2>
+      <div class="big" id="health-ms">—</div>
+      <div class="sub"><a id="health-link" href="health">/health</a></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Last CI run</h2>
+    <table>
+      <tr><td>Run</td><td id="ci-run">—</td></tr>
+      <tr><td>Commit</td><td id="ci-commit">—</td></tr>
+      <tr><td>Branch</td><td id="ci-branch">—</td></tr>
+      <tr><td>Generated at</td><td id="ci-time">—</td></tr>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>What's new</h2>
+    <ul id="whats-new"><li>—</li></ul>
+  </div>
+
+  <p class="foot">
+    Every number on this page is written by the CI pipeline from the test, coverage and load runs, then committed back
+    to the repository. Nothing here is typed by hand. Raw data: <a href="status.json">status.json</a>.
+  </p>
+</div>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+
+  async function getHealth() {
+    const started = performance.now();
+    try {
+      const r = await fetch('health', { headers: { accept: 'application/json' } });
+      const ms = Math.round(performance.now() - started);
+      let body = null;
+      try { body = await r.json(); } catch (e) { body = null; }
+      const ok = r.ok && (!body || body.status === undefined || body.status === 'ok');
+      $('health-dot').className = 'dot ' + (ok ? 'ok' : 'bad');
+      setText('health-text', ok ? 'Healthy' : 'Degraded (' + r.status + ')');
+      setText('health-ms', ms + ' ms');
+      if (body && body.version) setText('health-ms', ms + ' ms');
+      if (body && body.checks) {
+        const failed = Object.entries(body.checks).filter(([, c]) => !c.ok).map(([k]) => k);
+        if (failed.length) setText('health-text', 'Degraded: ' + failed.join(', '));
+      }
+    } catch (e) {
+      $('health-dot').className = 'dot bad';
+      setText('health-text', 'Unreachable');
+    }
+  }
+
+  async function getStatus() {
+    let s;
+    try {
+      const r = await fetch('status.json', { headers: { accept: 'application/json' } });
+      s = await r.json();
+    } catch (e) {
+      setText('tests-split', 'status.json unavailable');
+      return;
+    }
+    const t = s.tests || {};
+    setText('tests-total', (t.passed ?? t.total ?? 0) + (t.failed ? ' (' + t.failed + ' failed)' : ''));
+    setText('tests-split', [t.unit ? t.unit + ' unit' : null, t.integration ? t.integration + ' integration' : null,
+      t.e2e ? t.e2e + ' end-to-end' : null].filter(Boolean).join(' · ') || 'unit · integration · end-to-end');
+
+    const c = s.coverage || {};
+    const cov = c.lines ?? c.statements ?? 0;
+    setText('coverage', cov ? cov + '%' : '—');
+    setText('coverage-sub', c.branches ? 'branches ' + c.branches + '%' : 'measured by the runner');
+
+    const l = s.load || {};
+    setText('p95', l.p95Ms != null ? l.p95Ms + ' ms' : '—');
+    setText('load-sub', l.requests ? l.requests + ' requests, ' + (l.errors || 0) + ' errors' : 'load test');
+
+    setText('ci-run', s.runUrl ? null : (s.runId ? 'run ' + s.runId : 'not generated yet'));
+    if (s.runUrl) {
+      const el = $('ci-run');
+      el.innerHTML = '';
+      const a = document.createElement('a');
+      a.href = s.runUrl; a.textContent = 'run ' + (s.runId || ''); a.rel = 'noopener';
+      el.appendChild(a);
+    }
+    setText('ci-commit', s.commit ? String(s.commit).slice(0, 10) : '—');
+    setText('ci-branch', s.branch || '—');
+    setText('ci-time', s.generatedAt ? new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '—');
+
+    const list = $('whats-new');
+    list.innerHTML = '';
+    const items = (s.whatsNew && s.whatsNew.length) ? s.whatsNew : ['Waiting for the first CI run.'];
+    for (const item of items) {
+      const li = document.createElement('li');
+      li.textContent = typeof item === 'string' ? item : (item.en || item.text || JSON.stringify(item));
+      list.appendChild(li);
+    }
+  }
+
+  await Promise.all([getHealth(), getStatus()]);
+  setInterval(getHealth, 30000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+"""Production-standard pieces for a FastAPI app: health, status page, JSON logs and an error sink.
+
+Copy this file (and status.html next to it) into the app, then call install() from the app module:
+
+    from ops import kit_fastapi as kit
+    kit.install(app, app_name="Noor Sales", db_check=lambda: db().query("SELECT 1"))
+
+What it adds, and nothing else:
+
+  GET  /health              dependency check; 200 when everything answers, 503 when one does not
+  GET  /status.json         the file CI writes from the real test, coverage and load runs
+  GET  /status              the page that renders that file plus a live health probe
+  POST /api/errors          browser error reports (message, stack, url, user agent, request id)
+  GET  /api/errors/summary  how many errors arrived and the last few
+
+It does not touch the app's own security headers, rate limits or error handlers: those stay where
+they are. The access log is one JSON object per line on stdout with the request id, so any log
+collector can read it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, Response
+
+STARTED_AT = time.time()
+_DEFAULT_STATUS = Path(__file__).resolve().parent.parent / "status.json"
+_DEFAULT_PAGE = Path(__file__).resolve().parent / "status.html"
+_DEFAULT_ERRORS = Path(os.environ.get("ERROR_SINK_FILE", "/tmp/client-errors.jsonl"))
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def log(level: str, msg: str, **fields) -> None:
+    """One JSON object per line, so a collector can parse the access log without a regex."""
+    line = json.dumps({"ts": _now(), "level": level, "msg": msg, **fields}, ensure_ascii=False, default=str)
+    print(line, flush=True)
+
+
+_SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+
+
+def _request_id(request) -> str:
+    """The app's own id when it already chose one, otherwise the client's if it is safe, otherwise a new one."""
+    existing = getattr(request.state, "request_id", None)
+    if existing:
+        return existing
+    incoming = request.headers.get("x-request-id", "")
+    rid = incoming if _SAFE_ID.match(incoming or "") else secrets.token_hex(8)
+    request.state.request_id = rid
+    return rid
+
+
+def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
+            status_file: str | Path | None = None, status_page: str | Path | None = None,
+            errors_file: str | Path | None = None, version: str | None = None) -> None:
+    status_path = Path(status_file) if status_file else _DEFAULT_STATUS
+    page_path = Path(status_page) if status_page else _DEFAULT_PAGE
+    errors_path = Path(errors_file) if errors_file else _DEFAULT_ERRORS
+    app_version = version or os.environ.get("APP_VERSION", "1.2.0")
+
+    @app.middleware("http")
+    async def _access_log(request, call_next):
+        rid = _request_id(request)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception as exc:  # noqa: BLE001 - the log line matters even when the app fails
+            log("error", "request_failed", requestId=rid, method=request.method,
+                path=request.url.path, error=str(exc)[:300])
+            raise
+        ms = (time.perf_counter() - started) * 1000
+        # A downstream middleware may have chosen its own id; the answer carries whichever one won.
+        final_id = getattr(request.state, "request_id", None) or rid
+        response.headers.setdefault("X-Request-ID", final_id)
+        response.headers.setdefault("X-Response-Time-ms", f"{ms:.1f}")
+        log("info", "request", requestId=rid, method=request.method, path=request.url.path,
+            status=response.status_code, ms=round(ms, 1))
+        return response
+
+    def _check(fn):
+        t = time.perf_counter()
+        try:
+            fn()
+            return {"ok": True, "ms": round((time.perf_counter() - t) * 1000, 1)}
+        except Exception as exc:  # noqa: BLE001 - reporting the failure is the point
+            return {"ok": False, "error": str(exc)[:200], "ms": round((time.perf_counter() - t) * 1000, 1)}
+
+    @app.get("/health", include_in_schema=False)
+    def health():
+        checks = {}
+        for name, fn in (("db", db_check), ("cache", cache_check)):
+            if fn is not None:
+                checks[name] = _check(fn)
+        ok = all(c["ok"] for c in checks.values())
+        body = {
+            "status": "ok" if ok else "degraded",
+            "app": app_name,
+            "version": app_version,
+            "commit": os.environ.get("GIT_COMMIT", os.environ.get("VERCEL_GIT_COMMIT_SHA", "dev"))[:12],
+            "uptimeSeconds": round(time.time() - STARTED_AT),
+            "checks": checks,
+        }
+        return JSONResponse(body, status_code=200 if ok else 503)
+
+    @app.get("/status.json", include_in_schema=False)
+    def status_json():
+        if not status_path.exists():
+            return JSONResponse({"generated": False, "note": "written by CI"}, status_code=200)
+        return Response(status_path.read_text(encoding="utf-8"), media_type="application/json",
+                        headers={"Cache-Control": "no-cache"})
+
+    @app.get("/status", include_in_schema=False, response_class=HTMLResponse)
+    def status_page_route():
+        if page_path.exists():
+            return HTMLResponse(page_path.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+        return HTMLResponse("<h1>Status</h1><p><a href='status.json'>status.json</a></p>")
+
+    @app.post("/api/errors", include_in_schema=False)
+    async def report_error(request: Request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        message = str((body or {}).get("message", ""))[:4000]
+        if not message:
+            return JSONResponse({"stored": False}, status_code=400)
+        row = {
+            "ts": _now(),
+            "message": message,
+            "stack": str(body.get("stack", ""))[:4000],
+            "url": str(body.get("url", ""))[:500],
+            "userAgent": request.headers.get("user-agent", "")[:500],
+            "requestId": _request_id(request),
+        }
+        try:
+            errors_path.parent.mkdir(parents=True, exist_ok=True)
+            with errors_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            log("warn", "error_sink_unwritable", error=str(exc)[:200])
+            return JSONResponse({"stored": False}, status_code=503)
+        log("warn", "client_error", message=message, url=row["url"], requestId=row["requestId"])
+        return JSONResponse({"stored": True})
+
+    @app.get("/api/errors/summary", include_in_schema=False)
+    def error_summary():
+        rows = []
+        if errors_path.exists():
+            for line in errors_path.read_text(encoding="utf-8").splitlines()[-200:]:
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+        return JSONResponse({"count": len(rows), "recent": rows[-5:]})

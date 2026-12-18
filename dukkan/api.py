@@ -286,7 +286,10 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         if not re.fullmatch(r"[A-Za-z0-9._-]{6,64}", rid):
             rid = uuid.uuid4().hex
         request.state.request_id = rid
-        if request.method == "POST":
+        # The error sink is written to by the browser on its own, so it is exempt from the
+        # same-origin header guard and its write budget (it is a small JSON append, not a write
+        # to the books, and it is what tells us the page broke).
+        if request.method == "POST" and not request.url.path.startswith("/api/errors"):
             if request.headers.get("X-Dukkan") != "1":
                 return JSONResponse({"error": "missing X-Dukkan header", "request_id": rid}, 403,
                                     headers=rid_headers(rid))  # blocks cross-site form posts
@@ -585,6 +588,17 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
             return {"restored_invoices": len(new_store.invoices), "products": len(new_store.products),
                     "previous_state_saved_as": pre.name}
 
+    # Operations surface (ops/kit_fastapi.py): /health, /status, /status.json and the error sink.
+    from ops import kit_fastapi as kit  # noqa: E402
+
+    def _storage_ready():
+        target = Path(state.dir)
+        target.mkdir(parents=True, exist_ok=True)
+        probe = target / ".health-probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+
+    kit.install(app, app_name="Dukkan", db_check=_storage_ready)
     return app
 
 

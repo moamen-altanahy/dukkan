@@ -6,3 +6,14 @@ data/
 .env
 .vercel
 .env*
+coverage/
+coverage.json
+junit.xml
+test-results.json
+load-results.json
+e2e.log
+.pgdata/
+node_modules/
+*.log
+status.json.tmp
+.coverage
