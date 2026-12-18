@@ -7,31 +7,36 @@
 <style>
   :root{
     --bg:#0b1120; --panel:#111a2e; --line:#1f2b45; --text:#e8eefc; --muted:#94a3b8;
-    --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --accent:#38bdf8;
+    --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --accent:#38bdf8; --pending:#64748b;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-  .wrap{max-width:980px;margin:0 auto;padding:28px 18px 64px}
-  header{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
-  h1{font-size:24px;margin:0;letter-spacing:-.01em}
-  .ar{direction:rtl;color:var(--muted);font-size:13px;margin:2px 0 22px}
+  .wrap{max-width:1000px;margin:0 auto;padding:26px 18px 64px}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+  h1{font-size:23px;margin:0;letter-spacing:-.01em}
+  .ar{direction:rtl;color:var(--muted);font-size:13px;margin:2px 0 20px}
   .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0 8px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-  .card h2{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
-  .big{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
-  .sub{color:var(--muted);font-size:13px;margin-top:6px}
-  a{color:var(--accent);text-decoration:none}
-  a:hover{text-decoration:underline}
-  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
-  td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
-  td:first-child{color:var(--muted);width:44%}
-  ul{margin:8px 0 0;padding-left:18px}
-  li{margin:5px 0}
-  .foot{margin-top:26px;color:var(--muted);font-size:12.5px}
-  code{background:#0f172a;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+  .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
+  .sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px}
+  .sec h2{margin:0 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;gap:10px;align-items:center}
+  .num{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#1e293b;color:var(--accent);align-items:center;justify-content:center;font-size:11px;letter-spacing:0}
+  .val{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:6px 0 2px}
+  .val.small{font-size:17px}
+  .detail{color:var(--muted);font-size:13.5px}
+  .ev{margin-top:8px;font-size:13px}
+  .ev a{color:var(--accent);text-decoration:none}
+  .ev a:hover{text-decoration:underline}
+  .badge{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .badge.pending{color:var(--warn);border-color:#4a3a12;background:#2a2109}
+  .badge.done{color:var(--ok);border-color:#14432a;background:#0d2a1a}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .foot{margin-top:22px;color:var(--muted);font-size:12.5px}
+  code{background:#0f172a;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12.5px}
+  .demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .demo button{background:#0f172a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer}
+  .demo button:hover{border-color:var(--accent)}
+  pre.out{margin:10px 0 0;background:#080e1c;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px;white-space:pre-wrap;color:#cbd5e1;max-height:220px;overflow:auto}
 </style>
 </head>
 <body>
@@ -40,126 +45,174 @@
     <h1>Production status · Dukkan: Small-Store Management System</h1>
     <span class="pill" id="health-pill"><span class="dot" id="health-dot"></span><span id="health-text">checking…</span></span>
   </header>
-  <p class="ar">حالة التشغيل الحقيقية: عدد الاختبارات وتغطيتها، آخر تشغيل للتكامل المستمر، صحة الخدمة، ووقت الاستجابة المقاس.</p>
+  <p class="ar">تسعة أقسام، كل واحد بقيمته الحقيقية ولينك الدليل. اللي لسه مش منفَّذ بيظهر Pending بسببه، مش بيتشال.</p>
 
-  <div class="grid">
-    <div class="card">
-      <h2>Tests passed</h2>
-      <div class="big" id="tests-total">—</div>
-      <div class="sub" id="tests-split">unit · integration · end-to-end</div>
-    </div>
-    <div class="card">
-      <h2>Coverage (lines)</h2>
-      <div class="big" id="coverage">—</div>
-      <div class="sub" id="coverage-sub">measured by the runner</div>
-    </div>
-    <div class="card">
-      <h2>Response time p95</h2>
-      <div class="big" id="p95">—</div>
-      <div class="sub" id="load-sub">load test</div>
-    </div>
-    <div class="card">
-      <h2>Health check</h2>
-      <div class="big" id="health-ms">—</div>
-      <div class="sub"><a id="health-link" href="health">/health</a></div>
-    </div>
+  <div class="two" id="sections"></div>
+
+  <div class="sec" id="demo-section">
+    <h2><span class="num">10</span>Try it yourself <span class="badge" id="demo-badge">guided demo</span></h2>
+    <div class="detail">These buttons call the real API from your browser. Nothing here writes business data: the demo only asks the app to refuse something, so you can see the refusal, the limit and the validation for yourself.</div>
+    <div class="demo" id="demo-buttons"></div>
+    <pre class="out" id="demo-out" style="display:none"></pre>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <h2>Last CI run</h2>
-    <table>
-      <tr><td>Run</td><td id="ci-run">—</td></tr>
-      <tr><td>Commit</td><td id="ci-commit">—</td></tr>
-      <tr><td>Branch</td><td id="ci-branch">—</td></tr>
-      <tr><td>Generated at</td><td id="ci-time">—</td></tr>
-    </table>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <h2>What's new</h2>
-    <ul id="whats-new"><li>—</li></ul>
-  </div>
-
-  <p class="foot">
-    Every number on this page is written by the CI pipeline from the test, coverage and load runs, then committed back
-    to the repository. Nothing here is typed by hand. Raw data: <a href="status.json">status.json</a>.
-  </p>
+  <p class="foot">Every number on this page is written by the CI pipeline from the test, coverage and load runs and committed back. Nothing is typed by hand. Raw data: <a href="status.json">status.json</a>.</p>
 </div>
 <script>
 (async function () {
   const $ = (id) => document.getElementById(id);
-  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  const round1 = (v) => (v == null ? null : Math.round(Number(v) * 10) / 10);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  async function getHealth() {
+  async function loadJson(path, fallback) {
+    try {
+      const r = await fetch(path, { headers: { accept: 'application/json' } });
+      if (!r.ok) return fallback;
+      return await r.json();
+    } catch (e) { return fallback; }
+  }
+
+  function section(n, title, value, detail, evidence, state) {
+    const badge = state === 'pending'
+      ? '<span class="badge pending">Pending</span>'
+      : state === 'done' ? '<span class="badge done">Measured</span>' : '';
+    const ev = (evidence || []).filter(Boolean).map((e) => `<a href="${esc(e.href)}" ${e.href && e.href.startsWith('http') ? 'rel="noopener"' : ''}>${esc(e.label)}</a>`).join(' · ');
+    return `<div class="sec">
+      <h2><span class="num">${n}</span>${esc(title)} ${badge}</h2>
+      <div class="val${String(value).length > 14 ? ' small' : ''}">${esc(value)}</div>
+      <div class="detail">${detail || ''}</div>
+      ${ev ? `<div class="ev">${ev}</div>` : ''}
+    </div>`;
+  }
+
+  const [s, cfg] = await Promise.all([loadJson('status.json', {}), loadJson('status-sections.json', {})]);
+  const t = s.tests || {};
+  const c = s.coverage || {};
+  const l = s.load || {};
+  const docs = cfg.docs || {};
+  const sec = cfg.security || {};
+  const seed = cfg.seed || {};
+  const stage = cfg.staging || {};
+  const mon = cfg.monitoring || {};
+
+  const runLink = s.runUrl ? [{ label: 'run ' + (s.runId || ''), href: s.runUrl }] : [{ label: 'no run recorded yet', href: '#' }];
+  const out = [];
+
+  out.push(section(1, 'Tests and count',
+    (t.total != null ? t.total + ' passing' : '—'),
+    t.total != null ? `${t.unit || 0} unit · ${t.integration || 0} integration · ${t.e2e || 0} end-to-end${t.failed ? ' · ' + t.failed + ' failed' : ''}` : 'The runner printed no count yet.',
+    runLink, t.total ? 'done' : 'pending'));
+
+  out.push(section(2, 'Coverage',
+    (round1(c.lines) != null ? round1(c.lines) + '%' : '—'),
+    c.branches ? `branches ${round1(c.branches)}% · statements ${round1(c.statements)}%` : 'Measured by the runner; no exclusions beyond generated code.',
+    runLink, c.lines ? 'done' : 'pending'));
+
+  out.push(section(3, 'CI and last run',
+    s.commit ? String(s.commit).slice(0, 10) : '—',
+    s.generatedAt ? `${esc(s.branch || 'main')} · generated ${esc(new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19))} UTC` : 'No CI run recorded yet.',
+    runLink.concat([{ label: 'workflow file', href: docs.ci }]), s.commit ? 'done' : 'pending'));
+
+  out.push(section(4, 'Staging deployment',
+    stage.url ? 'live' : 'not yet',
+    stage.url ? `A second deployment of the same code with its own data: ${esc(stage.url)}` : (stage.reason || 'Staging is Pass 2 on this project: a second deployment with its own database, not a copy of production.'),
+    stage.url ? [{ label: stage.url, href: stage.url }, { label: 'health', href: stage.url.replace(/\/$/, '') + '/health' }] : [],
+    stage.url ? 'done' : 'pending'));
+
+  out.push(section(5, 'Security and audit log',
+    sec.audit ? 'audit log' : (sec.note || 'headers + limits'),
+    sec.audit ? `Every write records the user, the entity, the action and the request id at <code>${esc(sec.audit)}</code>. Rate limit: ${esc(sec.rateLimit || 'per client, from the environment')}.` : (sec.note || 'Security headers and a per-client rate limit are on; the audit log is the next piece.'),
+    (sec.evidence || []).concat(sec.audit ? [{ label: 'audit endpoint', href: sec.audit }] : []),
+    sec.audit ? 'done' : 'pending'));
+
+  out.push(section(6, 'Measured performance',
+    (l.p95Ms != null ? l.p95Ms + ' ms p95' : '—'),
+    l.requests ? `${l.requests} requests at concurrency ${l.concurrency || 10} · ${l.errors || 0} failed · ${l.rateLimited || 0} rate-limited · budget ${cfg.p95BudgetMs || 2000} ms` : 'No load test recorded yet.',
+    [{ label: 'load test script', href: docs.loadTest }], l.p95Ms != null ? 'done' : 'pending'));
+
+  out.push(section(7, 'Monitoring and backup restore',
+    mon.drill ? (mon.drill.ok ? 'restore drill passed' : 'drill failed') : 'health + logs',
+    mon.drill ? `${esc(mon.drill.summary || '')}` : 'Health check, JSON logs with request ids and the internal error sink are live. The backup restore drill has not run on this project yet.',
+    [{ label: '/health', href: 'health' }, { label: 'runbook', href: docs.runbook }, mon.drill ? { label: 'drill log', href: mon.drill.log } : null],
+    mon.drill && mon.drill.ok ? 'done' : 'pending'));
+
+  out.push(section(8, 'Documentation',
+    docs.architecture ? '4 documents' : '—',
+    'Architecture, technical decisions, runbook and case study, in the repository next to the code.',
+    [{ label: 'architecture', href: docs.architecture }, { label: 'decisions', href: docs.decisions },
+     { label: 'runbook', href: docs.runbook }, { label: 'case study', href: docs.caseStudy }],
+    docs.architecture ? 'done' : 'pending'));
+
+  out.push(section(9, 'Seed data and edge cases',
+    seed.rows != null ? seed.rows + ' rows' : (seed.label || '—'),
+    seed.detail || 'Realistic data plus the ugly cases: empty state, invalid input, permission denied, rate limited and a large dataset.',
+    [{ label: 'seed script', href: seed.script }], seed.script ? 'done' : 'pending'));
+
+  $('sections').innerHTML = out.join('');
+
+  // ---- the guided demo: real requests, no business writes -------------------
+  const demo = cfg.demo || {};
+  const buttons = [];
+  if (demo.validation) buttons.push(['Validation error', () => call(demo.validation, 'validation')]);
+  if (demo.rateLimit) buttons.push(['Rate limit', () => hammer(demo.rateLimit)]);
+  if (demo.permission) buttons.push(['Permission refused', () => call(demo.permission, 'permission')]);
+  if (demo.audit) buttons.push(['Audit log', () => call(demo.audit, 'audit')]);
+  if (demo.docs) buttons.push(['API docs', () => { window.open(demo.docs, '_blank', 'noopener'); }]);
+  $('demo-badge').textContent = buttons.length ? 'guided demo' : 'guided demo · pending';
+  for (const [label, fn] of buttons) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = fn;
+    $('demo-buttons').appendChild(b);
+  }
+
+  function show(text) {
+    const out = $('demo-out');
+    out.style.display = 'block';
+    out.textContent = text;
+  }
+
+  async function call(spec, kind) {
+    show('calling ' + spec.method + ' ' + spec.path + ' …');
+    try {
+      const r = await fetch(spec.path, {
+        method: spec.method || 'GET',
+        headers: Object.assign({ 'content-type': 'application/json' }, spec.headers || {}),
+        body: spec.body ? JSON.stringify(spec.body) : undefined,
+      });
+      const text = await r.text();
+      show(`${kind}: HTTP ${r.status} ${r.statusText}\nrequest-id: ${r.headers.get('x-request-id') || '(none)'}\n\n${text.slice(0, 1200)}`);
+    } catch (e) {
+      show(`${kind}: request failed — ${e.message}`);
+    }
+  }
+
+  async function hammer(spec) {
+    const n = spec.times || 40;
+    show(`sending ${n} requests to ${spec.path} to reach the limit…`);
+    const codes = {};
+    for (let i = 0; i < n; i++) {
+      try {
+        const r = await fetch(spec.path, { method: spec.method || 'GET', headers: spec.headers || {} });
+        codes[r.status] = (codes[r.status] || 0) + 1;
+      } catch (e) { codes.failed = (codes.failed || 0) + 1; }
+    }
+    show(`rate limit: ${JSON.stringify(codes)}\n\nA 429 is the limiter answering, not a crash. The budget comes from the environment.`);
+  }
+
+  // ---- live health probe ----------------------------------------------------
+  try {
     const started = performance.now();
-    try {
-      const r = await fetch('health', { headers: { accept: 'application/json' } });
-      const ms = Math.round(performance.now() - started);
-      let body = null;
-      try { body = await r.json(); } catch (e) { body = null; }
-      const ok = r.ok && (!body || body.status === undefined || body.status === 'ok');
-      $('health-dot').className = 'dot ' + (ok ? 'ok' : 'bad');
-      setText('health-text', ok ? 'Healthy' : 'Degraded (' + r.status + ')');
-      setText('health-ms', ms + ' ms');
-      if (body && body.version) setText('health-ms', ms + ' ms');
-      if (body && body.checks) {
-        const failed = Object.entries(body.checks).filter(([, c]) => !c.ok).map(([k]) => k);
-        if (failed.length) setText('health-text', 'Degraded: ' + failed.join(', '));
-      }
-    } catch (e) {
-      $('health-dot').className = 'dot bad';
-      setText('health-text', 'Unreachable');
-    }
+    const r = await fetch('health', { headers: { accept: 'application/json' } });
+    const ms = Math.round(performance.now() - started);
+    const body = await r.json().catch(() => null);
+    const ok = r.ok && (!body || body.status === undefined || body.status === 'ok');
+    $('health-dot').className = 'dot ' + (ok ? 'ok' : 'bad');
+    $('health-text').textContent = ok ? `Healthy · ${ms} ms` : `Degraded (${r.status})`;
+  } catch (e) {
+    $('health-dot').className = 'dot bad';
+    $('health-text').textContent = 'Unreachable';
   }
-
-  async function getStatus() {
-    let s;
-    try {
-      const r = await fetch('status.json', { headers: { accept: 'application/json' } });
-      s = await r.json();
-    } catch (e) {
-      setText('tests-split', 'status.json unavailable');
-      return;
-    }
-    const t = s.tests || {};
-    setText('tests-total', (t.passed ?? t.total ?? 0) + (t.failed ? ' (' + t.failed + ' failed)' : ''));
-    setText('tests-split', [t.unit ? t.unit + ' unit' : null, t.integration ? t.integration + ' integration' : null,
-      t.e2e ? t.e2e + ' end-to-end' : null].filter(Boolean).join(' · ') || 'unit · integration · end-to-end');
-
-    const c = s.coverage || {};
-    const round1 = (v) => (v == null ? null : Math.round(Number(v) * 10) / 10);
-    const cov = round1(c.lines ?? c.statements);
-    setText('coverage', cov ? cov + '%' : '—');
-    setText('coverage-sub', c.branches ? 'branches ' + round1(c.branches) + '%' : 'measured by the runner');
-
-    const l = s.load || {};
-    setText('p95', l.p95Ms != null ? l.p95Ms + ' ms' : '—');
-    setText('load-sub', l.requests ? l.requests + ' requests, ' + (l.errors || 0) + ' errors' : 'load test');
-
-    setText('ci-run', s.runUrl ? null : (s.runId ? 'run ' + s.runId : 'not generated yet'));
-    if (s.runUrl) {
-      const el = $('ci-run');
-      el.innerHTML = '';
-      const a = document.createElement('a');
-      a.href = s.runUrl; a.textContent = 'run ' + (s.runId || ''); a.rel = 'noopener';
-      el.appendChild(a);
-    }
-    setText('ci-commit', s.commit ? String(s.commit).slice(0, 10) : '—');
-    setText('ci-branch', s.branch || '—');
-    setText('ci-time', s.generatedAt ? new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '—');
-
-    const list = $('whats-new');
-    list.innerHTML = '';
-    const items = (s.whatsNew && s.whatsNew.length) ? s.whatsNew : ['Waiting for the first CI run.'];
-    for (const item of items) {
-      const li = document.createElement('li');
-      li.textContent = typeof item === 'string' ? item : (item.en || item.text || JSON.stringify(item));
-      list.appendChild(li);
-    }
-  }
-
-  await Promise.all([getHealth(), getStatus()]);
-  setInterval(getHealth, 30000);
 })();
 </script>
 </body>

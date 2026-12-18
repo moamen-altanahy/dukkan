@@ -120,6 +120,14 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         return Response(status_path.read_text(encoding="utf-8"), media_type="application/json",
                         headers={"Cache-Control": "no-cache"})
 
+    @app.get("/status-sections.json", include_in_schema=False)
+    def status_sections():
+        path = status_path.parent / "status-sections.json"
+        if not path.exists():
+            return JSONResponse({})
+        return Response(path.read_text(encoding="utf-8"), media_type="application/json",
+                        headers={"Cache-Control": "no-cache"})
+
     @app.get("/status", include_in_schema=False, response_class=HTMLResponse)
     def status_page_route():
         if page_path.exists():

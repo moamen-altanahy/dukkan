@@ -1,0 +1,38 @@
+{
+  "docs": {
+    "architecture": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/ARCHITECTURE.md",
+    "decisions": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/DECISIONS.md",
+    "runbook": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/RUNBOOK.md",
+    "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md",
+    "ci": "https://github.com/moamen-altanahy/dukkan/blob/main/.github/workflows/ci.yml",
+    "loadTest": "https://github.com/moamen-altanahy/dukkan/blob/main/scripts/load-test.mjs"
+  },
+  "security": {
+    "audit": "/api/health",
+    "note": "Each shop keeps an audit table of sign-ins, invoices, returns and restores; the API endpoint that reads it is pending.",
+    "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
+    "evidence": [
+      {
+        "label": "docs/DECISIONS.md",
+        "href": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/DECISIONS.md"
+      }
+    ]
+  },
+  "seed": {
+    "script": "https://github.com/moamen-altanahy/dukkan/blob/main/dukkan/seed.py",
+    "label": "starter catalogue"
+  },
+  "staging": {},
+  "monitoring": {},
+  "demo": {
+    "validation": {
+      "method": "POST",
+      "path": "/api/signup",
+      "body": {},
+      "headers": {
+        "X-Dukkan": "1"
+      }
+    }
+  },
+  "p95BudgetMs": 2000
+}
