@@ -130,8 +130,13 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
 
     @app.get("/status", include_in_schema=False, response_class=HTMLResponse)
     def status_page_route():
+        # The page carries its own inline script and styles, so it needs a policy that allows them.
+        # Any app-level policy that runs later still applies its own defaults on top.
+        page_csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
         if page_path.exists():
-            return HTMLResponse(page_path.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+            return HTMLResponse(page_path.read_text(encoding="utf-8"),
+                                headers={"Cache-Control": "no-cache", "Content-Security-Policy": page_csp})
         return HTMLResponse("<h1>Status</h1><p><a href='status.json'>status.json</a></p>")
 
     @app.post("/api/errors", include_in_schema=False)
