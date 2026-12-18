@@ -1,41 +1,42 @@
-# Staging: a second deployment with its own data
+# Staging: a second Vercel project, not a preview
 
 A preview deployment on the free plan answers 302 to Vercel Authentication, so a stranger cannot open
-it. That is not staging. Staging here is a **second Vercel project** built from the `staging` branch,
-public by nature, with **its own database** and a `DATABASE_URL` that exists only in that project.
+it. That is not staging. Staging is a **second Vercel project on the `staging` branch**, which deploys
+as a *Production* deployment and is therefore public, with **its own database**.
 
-## Steps (once the deployment quota resets)
+## The recipe (same for every project in the set)
 
-1. Create the branch locally and push it once:
+1. `vercel.com/new`, paste the repository URL, Import.
+2. The form detects multiple applications: choose **Import single project**, then clear the Root
+   Directory so it stays at the repository root. Set the project name to `<app>-staging`. Add
+   `DATABASE_URL` with this app's own staging database connection string. Create Project.
+3. Settings → Build and Deployment: confirm Root Directory is empty, Save.
+4. Settings → Environments: open the **Production** row and set its branch pattern to the `staging`
+   branch. Vercel then says every commit to that branch creates a Production Deployment.
+5. Push a commit to the `staging` branch:
    ```bash
    git checkout -b staging && git push -u origin staging && git checkout main
    ```
-2. In Vercel, add a new project from the same repository, with **Production branch = `staging`**.
-   Name it `<project>-staging`. Do not reuse the production project.
-3. Create a separate database for it (a new Neon database, or a new database on the same server) and set
-   `DATABASE_URL` in the staging project only. Never copy the production connection string into it.
-4. Set `APP_VERSION=staging` and, where the project seeds on boot, `SEED_ON_BOOT=true`.
-5. Deploy. The branch now builds on every push to `staging` and never touches production data.
+6. Verify from a shell, not the browser:
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://<app>-staging.vercel.app/health   # 200, no login
+   curl -s https://<app>-staging.vercel.app/status.json                              # the staging build's numbers
+   ```
+   and a row count that differs from production: it is a different database, not a copy.
 
-## What proves it is real staging
+## Rules
 
-```bash
-curl -s https://<project>-staging.vercel.app/health        # 200, no login
-curl -s https://<project>-staging.vercel.app/status.json   # the numbers of the staging build
-```
-
-- `/health` answers 200 without a cookie.
-- `/status` is reachable from a browser that is not signed in to Vercel.
-- The row counts in the staging database differ from production after a seed: it is a different database,
-  not a copy.
-
-## What staging must not be
-
-- Not a preview URL: those are protected and expire.
-- Not the production project with a different alias.
-- Not a copy of the production database with real data in it.
+- Never point the staging project at the production database, and never copy the production
+  connection string into it.
+- Never reuse the production project with a second alias.
+- The staging database gets its own seed, so its row counts and its data are its own.
 
 ## Status page
 
-Section 4 of `/status` reads `status-sections.json` → `staging.url`. Fill it with the staging URL once the
-project exists; until then it shows Pending with this reason.
+Section 4 of `/status` reads `status-sections.json` → `staging.url`. Put the staging URL there once the
+project exists; until then it shows Pending with the reason.
+
+## Where this stands
+
+Prepared, not built: the deploy quota is exhausted today. This file is the single push to make once it
+resets, together with the nine-section status page already committed.
