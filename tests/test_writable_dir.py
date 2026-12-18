@@ -2,6 +2,7 @@
 import os
 import stat
 import tempfile
+import uuid
 import unittest
 
 os.environ["DUKKAN_NO_AUTOAPP"] = "1"
@@ -22,7 +23,7 @@ class WritableDataDir(unittest.TestCase):
             health = client.get("/health")
             self.assertEqual(health.status_code, 200, health.text)
             self.assertEqual(health.json()["status"], "ok")
-            signup = client.post("/api/signup", json={"username": "locked_shop", "password": "correct-horse-1"},
+            signup = client.post("/api/signup", json={"username": "locked_" + uuid.uuid4().hex[:8], "password": "correct-horse-1"},
                                  headers={"X-Dukkan": "1"})
             self.assertEqual(signup.status_code, 201, signup.text)
         finally:
