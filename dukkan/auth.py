@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+import contextvars
 import sqlite3
 import threading
 import time
@@ -30,12 +31,25 @@ CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, salt TEXT, pw_hash 
                                   role TEXT, active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, username TEXT,
-                                  action TEXT, detail TEXT);
+                                  action TEXT, detail TEXT, ip TEXT, request_id TEXT);
 """
+
+
+# Who and where, for the audit row: set once per request by the API and read by log().
+CURRENT_IP: contextvars.ContextVar[str] = contextvars.ContextVar("audit_ip", default="")
+CURRENT_REQUEST_ID: contextvars.ContextVar[str] = contextvars.ContextVar("audit_request_id", default="")
 
 
 class AuthError(Exception):
     pass
+
+
+def _migrate_audit(con):
+    """A shop created before this change has an audit table without ip and request_id."""
+    cols = {r[1] for r in con.execute("PRAGMA table_info(audit)")}
+    for name in ("ip", "request_id"):
+        if name not in cols:
+            con.execute(f"ALTER TABLE audit ADD COLUMN {name} TEXT")
 
 
 def _hash(password: str, salt: bytes) -> str:
@@ -65,7 +79,13 @@ class Auth:
             con.close()
 
     def _con(self):
-        return self.db.connect() if self.db else sqlite3.connect(self.path)
+        con = self.db.connect() if self.db else sqlite3.connect(self.path)
+        try:
+            _migrate_audit(con)
+        except sqlite3.Error:
+            # A read-only or brand-new file has nothing to migrate; the schema above covers new ones.
+            pass
+        return con
 
     # -- users ---------------------------------------------------------------
     def user_count(self) -> int:
@@ -220,19 +240,25 @@ class Auth:
         finally:
             con.close()
 
-    def log(self, username: str, action: str, detail: str = ""):
+    def log(self, username: str, action: str, detail: str = "", ip: str | None = None, request_id: str | None = None):
+        """One row per change: who, what, which record, when, from where, and the request that did it."""
         con = self._con()
         try:
             with con:
-                con.execute("INSERT INTO audit (ts, username, action, detail) VALUES (?,?,?,?)",
-                            (datetime.now().isoformat(timespec="seconds"), username, action, detail[:300]))
+                con.execute(
+                    "INSERT INTO audit (ts, username, action, detail, ip, request_id) VALUES (?,?,?,?,?,?)",
+                    (datetime.now().isoformat(timespec="seconds"), username, action, detail[:300],
+                     ((CURRENT_IP.get() if ip is None else ip) or "")[:64],
+                     ((CURRENT_REQUEST_ID.get() if request_id is None else request_id) or "")[:64]))
         finally:
             con.close()
 
     def recent_audit(self, limit: int = 50) -> list:
         con = self._con()
         try:
-            return [{"ts": t, "user": u, "action": a, "detail": d} for t, u, a, d in con.execute(
-                "SELECT ts, username, action, detail FROM audit ORDER BY id DESC LIMIT ?", (limit,))]
+            return [{"ts": t, "user": u, "action": a, "detail": d, "ip": ip, "requestId": rid}
+                    for t, u, a, d, ip, rid in con.execute(
+                        "SELECT ts, username, action, detail, ip, request_id FROM audit ORDER BY id DESC LIMIT ?",
+                        (limit,))]
         finally:
             con.close()

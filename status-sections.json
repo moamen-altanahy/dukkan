@@ -8,13 +8,17 @@
     "loadTest": "https://github.com/moamen-altanahy/dukkan/blob/main/scripts/load-test.mjs"
   },
   "security": {
-    "audit": null,
-    "note": "Each shop keeps an audit table (sign-ins, invoices, returns, restores) and writes to it on every change, but there is no endpoint yet that reads it back. The API route is the next piece; the table and the writes are real.",
+    "audit": "/api/audit",
+    "note": "Every change writes a row to the shop's audit table: who, what, which record, when, the client address and the request id. GET /api/audit returns the last 50 for the signed-in shop only, and tests/test_security.py proves that one shop cannot read another's rows and that a refused write leaves no row. Login and signup have their own tighter budget than the general write limit.",
     "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
     "evidence": [
       {
-        "label": "docs/DECISIONS.md",
-        "href": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/DECISIONS.md"
+        "label": "tests/test_security.py",
+        "href": "https://github.com/moamen-altanahy/dukkan/blob/main/tests/test_security.py"
+      },
+      {
+        "label": "dukkan/auth.py",
+        "href": "https://github.com/moamen-altanahy/dukkan/blob/main/dukkan/auth.py"
       }
     ]
   },
@@ -32,6 +36,10 @@
       "headers": {
         "X-Dukkan": "1"
       }
+    },
+    "audit": {
+      "method": "GET",
+      "path": "/api/audit"
     }
   },
   "p95BudgetMs": 2000
