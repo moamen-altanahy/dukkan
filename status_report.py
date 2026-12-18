@@ -86,7 +86,8 @@ def main() -> None:
             "functions": coverage.get("percent_covered", 0),
             "lines": coverage.get("percent_covered", 0),
         },
-        "load": {"p95Ms": load.get("p95Ms"), "requests": load.get("requests", 0), "errors": load.get("errors", 0)},
+        "load": {"p95Ms": load.get("p95Ms"), "requests": load.get("requests", 0),
+                 "errors": load.get("errors", 0), "rateLimited": load.get("rateLimited", 0)},
         "whatsNew": whats_new,
     }
     Path(args.out).write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")

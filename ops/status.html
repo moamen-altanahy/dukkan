@@ -127,9 +127,10 @@
       t.e2e ? t.e2e + ' end-to-end' : null].filter(Boolean).join(' · ') || 'unit · integration · end-to-end');
 
     const c = s.coverage || {};
-    const cov = c.lines ?? c.statements ?? 0;
+    const round1 = (v) => (v == null ? null : Math.round(Number(v) * 10) / 10);
+    const cov = round1(c.lines ?? c.statements);
     setText('coverage', cov ? cov + '%' : '—');
-    setText('coverage-sub', c.branches ? 'branches ' + c.branches + '%' : 'measured by the runner');
+    setText('coverage-sub', c.branches ? 'branches ' + round1(c.branches) + '%' : 'measured by the runner');
 
     const l = s.load || {};
     setText('p95', l.p95Ms != null ? l.p95Ms + ' ms' : '—');

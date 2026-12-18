@@ -8,6 +8,7 @@ const out = process.env.LOAD_OUT || 'load-results.json';
 
 const samples = [];
 let errors = 0;
+let rateLimited = 0;
 let next = 0;
 
 async function worker() {
@@ -16,7 +17,9 @@ async function worker() {
         const t = process.hrtime.bigint();
         try {
             const res = await fetch(url, { headers: token ? { authorization: `Bearer ${token}` } : {} });
-            if (!res.ok) errors++;
+            // A 429 is the app's own rate limiter doing its job, so it is counted apart from failures.
+            if (res.status === 429) rateLimited++;
+            else if (!res.ok) errors++;
             await res.text();
         } catch {
             errors++;
@@ -34,6 +37,7 @@ const result = {
     requests: total,
     concurrency,
     errors,
+    rateLimited,
     errorRate: Math.round((errors / Math.max(1, total)) * 10000) / 100,
     p50Ms: at(0.5),
     p95Ms: at(0.95),
