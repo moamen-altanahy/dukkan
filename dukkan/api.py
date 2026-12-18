@@ -24,7 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from . import analytics, backup, db
+from . import analytics, auth as auth_mod, backup, db
 from .auth import Auth, AuthError
 from .sql import Db
 from .seed import load_starter_catalog
@@ -286,6 +286,9 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         if not re.fullmatch(r"[A-Za-z0-9._-]{6,64}", rid):
             rid = uuid.uuid4().hex
         request.state.request_id = rid
+        # The audit trail reads these when it writes a row, so every call site gets them for free.
+        auth_mod.CURRENT_IP.set(client_ip(request))
+        auth_mod.CURRENT_REQUEST_ID.set(rid)
         # The error sink is written to by the browser on its own, so it is exempt from the
         # same-origin header guard and its write budget (it is a small JSON append, not a write
         # to the books, and it is what tells us the page broke).
