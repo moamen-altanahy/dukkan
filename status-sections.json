@@ -8,8 +8,8 @@
     "loadTest": "https://github.com/moamen-altanahy/dukkan/blob/main/scripts/load-test.mjs"
   },
   "security": {
-    "audit": "/api/health",
-    "note": "Each shop keeps an audit table of sign-ins, invoices, returns and restores; the API endpoint that reads it is pending.",
+    "audit": null,
+    "note": "Each shop keeps an audit table (sign-ins, invoices, returns, restores) and writes to it on every change, but there is no endpoint yet that reads it back. The API route is the next piece; the table and the writes are real.",
     "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
     "evidence": [
       {

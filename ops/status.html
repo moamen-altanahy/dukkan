@@ -120,7 +120,7 @@
     stage.url ? 'done' : 'pending'));
 
   out.push(section(5, 'Security and audit log',
-    sec.audit ? 'audit log' : (sec.note || 'headers + limits'),
+    sec.audit ? 'audit log' : 'headers + limits',
     sec.audit ? `Every write records the user, the entity, the action and the request id at <code>${esc(sec.audit)}</code>. Rate limit: ${esc(sec.rateLimit || 'per client, from the environment')}.` : (sec.note || 'Security headers and a per-client rate limit are on; the audit log is the next piece.'),
     (sec.evidence || []).concat(sec.audit ? [{ label: 'audit endpoint', href: sec.audit }] : []),
     sec.audit ? 'done' : 'pending'));
