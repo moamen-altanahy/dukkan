@@ -24,7 +24,8 @@
   },
   "seed": {
     "script": "https://github.com/moamen-altanahy/dukkan/blob/main/dukkan/seed.py",
-    "label": "starter catalogue"
+    "label": "a starter catalogue per shop, created on signup",
+    "detail": "Signing up creates a shop with a seeded Arabic catalogue, stock and a chart of accounts, so a visitor can sell something in the first minute. The cases that break naive code are covered by tests rather than by polluting the catalogue: selling more than the stock answers 409, a duplicate SKU answers 400, a negative or zero price is refused by validation, and an empty shop renders its empty state."
   },
   "staging": {},
   "monitoring": {},
