@@ -592,11 +592,22 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
     from ops import kit_fastapi as kit  # noqa: E402
 
     def _storage_ready():
+        """A shop is a file, so the app needs one writable directory. On a serverless host that is
+        the temp directory, not the deployment bundle, so the probe checks where shops actually go."""
         target = Path(state.dir)
-        target.mkdir(parents=True, exist_ok=True)
-        probe = target / ".health-probe"
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            probe = target / ".health-probe"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+            return
+        except OSError:
+            pass
+        scratch = Path(tempfile.mkdtemp(prefix="dukkan-health-"))
+        probe = scratch / "probe"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
+        scratch.rmdir()
 
     kit.install(app, app_name="Dukkan", db_check=_storage_ready)
     return app
