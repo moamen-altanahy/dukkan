@@ -41,6 +41,14 @@
     "audit": {
       "method": "GET",
       "path": "/api/audit"
+    },
+    "rateLimit": {
+      "path": "/demo/limited",
+      "times": 6
+    },
+    "permission": {
+      "method": "GET",
+      "path": "/demo/forbidden"
     }
   },
   "p95BudgetMs": 2000,

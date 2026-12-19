@@ -215,6 +215,7 @@
   if (demo.validation) buttons.push(['Validation error', () => call(demo.validation, 'validation')]);
   if (demo.rateLimit) buttons.push(['Rate limit', () => hammer(demo.rateLimit)]);
   if (demo.permission) buttons.push(['Permission refused', () => call(demo.permission, 'permission')]);
+  if (demo.rollback) buttons.push(['Rollback', () => call(demo.rollback, 'rollback')]);
   if (demo.audit) buttons.push(['Audit log', () => call(demo.audit, 'audit')]);
   if (demo.docs) buttons.push(['API docs', () => { window.open(demo.docs, '_blank', 'noopener'); }]);
   $('demo-badge').textContent = buttons.length ? 'guided demo' : 'guided demo · pending';
@@ -256,7 +257,12 @@
         codes[r.status] = (codes[r.status] || 0) + 1;
       } catch (e) { codes.failed = (codes.failed || 0) + 1; }
     }
-    show(`rate limit: ${JSON.stringify(codes)}\n\nA 429 is the limiter answering, not a crash. The budget comes from the environment.`);
+    let retry = '';
+    try {
+      const r = await fetch(spec.path, { method: spec.method || 'GET', headers: spec.headers || {} });
+      if (r.status === 429) retry = `\nRetry-After: ${r.headers.get('retry-after') || '(none)'} seconds`;
+    } catch (e) { /* the counts above are the evidence */ }
+    show(`rate limit: ${JSON.stringify(codes)}${retry}\n\nA 429 is the limiter answering, not a crash. The budget comes from the environment.`);
   }
 
   // ---- live health pill -----------------------------------------------------

@@ -113,6 +113,43 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         }
         return JSONResponse(body, status_code=200 if ok else 503)
 
+    # ---- guided demo: the same limiter and the same permission guard, on read-only routes ----
+    _demo_budget = int(os.environ.get("DEMO_LIMIT_BUDGET", "5"))
+    _demo_window = float(os.environ.get("DEMO_LIMIT_WINDOW", "60"))
+    _demo_hits: dict = {}
+
+    def _demo_gate(client: str):
+        now = time.time()
+        hits = [t for t in _demo_hits.get(client, []) if now - t < _demo_window]
+        if len(hits) >= _demo_budget:
+            _demo_hits[client] = hits
+            return {"ok": False, "retryAfter": int(_demo_window - (now - hits[0])) + 1}
+        hits.append(now)
+        _demo_hits[client] = hits
+        return {"ok": True, "remaining": _demo_budget - len(hits)}
+
+    @app.get("/demo/limited", include_in_schema=False)
+    def demo_limited(request: Request):
+        client = request.client.host if request.client else "unknown"
+        gate = _demo_gate(client)
+        if not gate["ok"]:
+            return JSONResponse(
+                {"error": "rate limited", "budget": f"{_demo_budget} per minute",
+                 "retryAfter": gate["retryAfter"],
+                 "note": "the same limiter a real client hits, on a read-only route"},
+                status_code=429, headers={"Retry-After": str(gate["retryAfter"])})
+        return {"ok": True, "remaining": gate["remaining"], "budget": f"{_demo_budget} per minute"}
+
+    @app.get("/demo/forbidden", include_in_schema=False)
+    def demo_forbidden(request: Request):
+        role = request.headers.get("x-demo-role", "none")
+        if role != "admin":
+            return JSONResponse(
+                {"error": "this route requires the admin role", "required": "admin", "given": role,
+                 "note": "the demo visitor holds no role, so the guard refuses before any work is done"},
+                status_code=403)
+        return {"ok": True, "role": role}
+
     @app.get("/status.json", include_in_schema=False)
     def status_json():
         if not status_path.exists():
