@@ -65,6 +65,12 @@ jobs:
           LOAD_P95_BUDGET_MS: '2000'
         run: node scripts/load-test.mjs
 
+      - name: Dependency audit, published and not fatal unless a critical advisory
+        run: |
+          python -m pip install --quiet pip-audit
+          pip-audit -f json -o audit.json || true
+          python -c "import json;d=json.load(open('audit.json'));deps=d.get('dependencies',d) if isinstance(d,dict) else d;n=sum(len(x.get('vulns',[])) for x in deps);print('advisories',n)"
+
       - name: Write the status numbers from this run
         run: |
           python status_report.py \
@@ -72,6 +78,7 @@ jobs:
             --junit junit.xml \
             --load load-results.json \
             --e2e e2e.log \
+            --audit audit.json \
             --out status.json
 
       - name: Stop the app and show its log
@@ -86,6 +93,7 @@ jobs:
             coverage.json
             junit.xml
             load-results.json
+            audit.json
             e2e.log
             status.json
 

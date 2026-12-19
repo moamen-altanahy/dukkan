@@ -26,7 +26,13 @@ CREATE TABLE IF NOT EXISTS invoice_lines (invoice_id INTEGER, sku TEXT, name TEX
 CREATE TABLE IF NOT EXISTS returns (id INTEGER PRIMARY KEY, invoice_id INTEGER, date TEXT,
                                     subtotal TEXT, vat TEXT, refund TEXT);
 CREATE TABLE IF NOT EXISTS return_lines (return_id INTEGER, sku TEXT, qty INTEGER);
+CREATE INDEX IF NOT EXISTS idx_invoices_date ON invoices(date);
+CREATE INDEX IF NOT EXISTS idx_invoice_lines_invoice ON invoice_lines(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_entry_lines_entry ON entry_lines(entry_id);
+CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(date);
+CREATE INDEX IF NOT EXISTS idx_return_lines_return ON return_lines(return_id);
 """
+
 
 
 def _connect(target):

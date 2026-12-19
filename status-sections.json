@@ -60,7 +60,8 @@
     ]
   },
   "performance": {
-    "cache": "cache headers on the catalogue read"
+    "cache": "cache headers on the catalogue read",
+    "indexes": "7 indexes: invoices by date, invoice lines by invoice, entry lines by entry, entries by date, return lines by return, and the audit log by time and by user"
   },
   "media": {
     "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md"

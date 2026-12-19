@@ -149,11 +149,14 @@
     (s.commit && stage.url) ? 'done' : 'pending'));
 
   // Row 4: permissions, rate limit, vulnerability protection, audit log.
-  const vuln = sec.vulnerability || null;
+  const aud = s.audit || null;
+  const vuln = aud
+    ? `${aud.tool}: ${aud.total || 0} advisories, ${aud.critical || 0} critical, ${aud.high || 0} high, ${aud.moderate || 0} moderate, ${aud.low || 0} low${aud.note ? ' (' + aud.note + ')' : ''} - run ${aud.at}`
+    : (sec.vulnerability || null);
   const secDetail = [
     sec.audit ? `Every write records the user, the entity, the action and the request id at <code>${esc(sec.audit)}</code>.` : (sec.note || 'Security headers and a per-client rate limit are on; the audit log is the next piece.'),
     `Rate limit: ${esc(sec.rateLimit || 'per client, from the environment')}.`,
-    vuln ? `Vulnerabilities: ${esc(vuln)}.` : 'Vulnerabilities: <b>Pending</b> - no dependency audit runs in CI yet, so nothing is claimed here.',
+    vuln ? `Vulnerabilities: ${esc(vuln)}.` : 'Vulnerabilities: <b>Pending</b> - the dependency audit has not run in CI yet, so nothing is claimed here.',
   ].join(' ');
   out.push(section(4, 'Security: permissions, limits, audit',
     sec.audit ? (vuln ? 'audit log + dependency audit' : 'audit log') : (vuln ? 'dependency audit' : 'headers + limits'),
