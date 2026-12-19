@@ -1,26 +1,26 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-18T11:17:04.335160+00:00",
-  "commit": "8d66e5db343dde9f8927b85a93bf28058f6947cf",
+  "generatedAt": "2026-12-18T20:47:09.483580+00:00",
+  "commit": "b7c9ec81c7e295e6a493f957f825b3f171ce636d",
   "branch": "main",
-  "runId": "50283943260",
-  "runUrl": "https://github.com/moamen-altanahy/dukkan/actions/runs/50283943260",
+  "runId": "50385002805",
+  "runUrl": "https://github.com/moamen-altanahy/dukkan/actions/runs/50385002805",
   "tests": {
-    "unit": 74,
+    "unit": 78,
     "integration": 0,
     "e2e": 8,
-    "total": 82,
-    "passed": 82,
+    "total": 86,
+    "passed": 86,
     "failed": 0
   },
   "coverage": {
-    "statements": 84.70588235294117,
-    "branches": 84.70588235294117,
-    "functions": 84.70588235294117,
-    "lines": 84.70588235294117
+    "statements": 85.59168925022584,
+    "branches": 85.59168925022584,
+    "functions": 85.59168925022584,
+    "lines": 85.59168925022584
   },
   "load": {
-    "p95Ms": 27.2,
+    "p95Ms": 23.5,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0

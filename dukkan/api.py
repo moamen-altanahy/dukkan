@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import json
 import tempfile
 import threading
 import uuid
@@ -73,6 +74,24 @@ def _tag() -> str:
     return ("_" + SCHEMA_TAG) if SCHEMA_TAG else ""
 
 
+def _writable_dir(candidate: Path) -> Path:
+    """A shop is a file, so the app needs somewhere it can write. A deployment bundle is read-only,
+    and a missing writable directory used to fail at import and turn every route into a 500 before a
+    single request was handled. Fall back to the system temp directory and say so in the log."""
+    try:
+        candidate.mkdir(parents=True, exist_ok=True)
+        probe = candidate / ".write-probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return candidate
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "dukkan-data"
+        fallback.mkdir(parents=True, exist_ok=True)
+        print(json.dumps({"ts": datetime.utcnow().isoformat() + "Z", "level": "warn", "msg": "data_dir_not_writable",
+                          "configured": str(candidate), "using": str(fallback)}), flush=True)
+        return fallback
+
+
 class App:
     """Holds the accounts database and the loaded shops. Re-created by tests.
 
@@ -82,7 +101,7 @@ class App:
 
     def __init__(self, data_dir: str | Path, database_url: str | None = None):
         self.url = database_url if database_url and database_url.startswith(("postgres://", "postgresql://")) else None
-        self.dir = Path(data_dir)
+        self.dir = _writable_dir(Path(data_dir))
         if self.url:
             self.accounts = Auth(Db(dsn=self.url, schema="accounts" + _tag()))
         else:
