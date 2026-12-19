@@ -125,11 +125,13 @@
   // Row 2: tests with a real coverage number, in one row.
   out.push(section(2, 'Tests and coverage',
     (t.total != null ? t.total + ' tests' : '—') + (round1(c.lines) != null ? ' · ' + round1(c.lines) + '% lines' : ''),
-    t.total != null
-      ? `${t.unit || 0} unit · ${t.integration || 0} integration · ${t.e2e || 0} end-to-end${t.failed ? ' · ' + t.failed + ' failed' : ''}`
-        + (c.branches ? ` · branches ${round1(c.branches)}% · statements ${round1(c.statements)}%` : '')
-      : 'The runner printed no count yet.',
-    runLink.concat(docs.tests ? [{ label: 'tests', href: docs.tests }] : []), (t.total != null && c.lines) ? 'done' : 'pending'));
+    t.valid === false
+      ? esc(t.reason || 'the runner\'s counts disagree, so this row is held back')
+      : (t.total != null
+        ? `${t.unit || 0} unit · ${t.integration || 0} integration · ${t.e2e || 0} end-to-end${t.failed ? ' · ' + t.failed + ' failed' : ''}`
+          + (c.branches ? ` · branches ${round1(c.branches)}% · statements ${round1(c.statements)}%` : '')
+        : 'The runner printed no count yet.'),
+    runLink.concat(docs.tests ? [{ label: 'tests', href: docs.tests }] : []), (t.valid !== false && t.total != null && c.lines) ? 'done' : 'pending'));
 
   // Row 3: CI/CD that deploys by itself, and a staging environment with its own database.
   const lag = (numbersCommit && buildCommit && numbersCommit !== buildCommit)
