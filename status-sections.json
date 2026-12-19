@@ -5,7 +5,8 @@
     "runbook": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/RUNBOOK.md",
     "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md",
     "ci": "https://github.com/moamen-altanahy/dukkan/blob/main/.github/workflows/ci.yml",
-    "loadTest": "https://github.com/moamen-altanahy/dukkan/blob/main/scripts/load-test.mjs"
+    "loadTest": "https://github.com/moamen-altanahy/dukkan/blob/main/scripts/load-test.mjs",
+    "api": "https://dukkan-tan.vercel.app/docs"
   },
   "security": {
     "audit": "/api/audit",
@@ -42,5 +43,26 @@
       "path": "/api/audit"
     }
   },
-  "p95BudgetMs": 2000
+  "p95BudgetMs": 2000,
+  "data": {
+    "engine": "PostgreSQL in deployment, SQLite locally",
+    "detail": "Shops, the catalogue, sales and the audit table are database rows; the same code runs on SQLite locally and PostgreSQL in the deployment, chosen by DATABASE_URL.",
+    "api": "/api",
+    "evidence": [
+      {
+        "label": "architecture",
+        "href": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/ARCHITECTURE.md"
+      },
+      {
+        "label": "API docs",
+        "href": "https://dukkan-tan.vercel.app/docs"
+      }
+    ]
+  },
+  "performance": {
+    "cache": "cache headers on the catalogue read"
+  },
+  "media": {
+    "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md"
+  }
 }

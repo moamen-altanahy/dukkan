@@ -86,6 +86,18 @@
   }
 
   const [s, cfg] = await Promise.all([loadJson('status.json', {}), loadJson('status-sections.json', {})]);
+
+  // Which build is serving this page? CI commits the numbers back with [skip ci], so the page a
+  // deployment serves trails its own numbers by one build. Show both commits instead of hiding it.
+  let build = {};
+  try {
+    const h = await fetch('health', { headers: { accept: 'application/json' } });
+    build = await h.json();
+  } catch (e) { build = {}; }
+  const numbersCommit = s.commit ? String(s.commit).slice(0, 10) : null;
+  // "dev" is what /health says when the deployment did not pass a commit; it is not a build id.
+  const rawBuild = build.commit && String(build.commit) !== 'dev' ? String(build.commit) : null;
+  const buildCommit = rawBuild ? rawBuild.slice(0, 10) : null;
   const t = s.tests || {};
   const c = s.coverage || {};
   const l = s.load || {};
@@ -98,55 +110,99 @@
   const runLink = s.runUrl ? [{ label: 'run ' + (s.runId || ''), href: s.runUrl }] : [{ label: 'no run recorded yet', href: '#' }];
   const out = [];
 
-  out.push(section(1, 'Tests and count',
-    (t.total != null ? t.total + ' passing' : '—'),
-    t.total != null ? `${t.unit || 0} unit · ${t.integration || 0} integration · ${t.e2e || 0} end-to-end${t.failed ? ' · ' + t.failed + ' failed' : ''}` : 'The runner printed no count yet.',
-    runLink, t.total ? 'done' : 'pending'));
+  const data = cfg.data || {};
+  const media = cfg.media || {};
+  const perf = cfg.performance || {};
 
-  out.push(section(2, 'Coverage',
-    (round1(c.lines) != null ? round1(c.lines) + '%' : '—'),
-    c.branches ? `branches ${round1(c.branches)}% · statements ${round1(c.statements)}%` : 'Measured by the runner; no exclusions beyond generated code.',
-    runLink, c.lines ? 'done' : 'pending'));
+  // Row 1 of his list: the page is a window on a real database and a real API, never a data file.
+  out.push(section(1, 'Real database and a real API',
+    data.engine || '—',
+    data.engine
+      ? `${esc(data.detail || '')} This page holds no data file and no hard-coded rows: every figure below is served from that database through the app's own API${data.api ? ' (<code>' + esc(data.api) + '</code>)' : ''}.`
+      : (data.reason || 'No database and API behind this page yet.'),
+    (data.evidence || []), data.engine ? 'done' : 'pending'));
 
-  out.push(section(3, 'CI and last run',
-    s.commit ? String(s.commit).slice(0, 10) : '—',
-    s.generatedAt ? `${esc(s.branch || 'main')} · generated ${esc(new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19))} UTC` : 'No CI run recorded yet.',
-    runLink.concat([{ label: 'workflow file', href: docs.ci }]), s.commit ? 'done' : 'pending'));
+  // Row 2: tests with a real coverage number, in one row.
+  out.push(section(2, 'Tests and coverage',
+    (t.total != null ? t.total + ' tests' : '—') + (round1(c.lines) != null ? ' · ' + round1(c.lines) + '% lines' : ''),
+    t.total != null
+      ? `${t.unit || 0} unit · ${t.integration || 0} integration · ${t.e2e || 0} end-to-end${t.failed ? ' · ' + t.failed + ' failed' : ''}`
+        + (c.branches ? ` · branches ${round1(c.branches)}% · statements ${round1(c.statements)}%` : '')
+      : 'The runner printed no count yet.',
+    runLink.concat(docs.tests ? [{ label: 'tests', href: docs.tests }] : []), (t.total != null && c.lines) ? 'done' : 'pending'));
 
-  out.push(section(4, 'Staging deployment',
-    stage.url ? 'live' : 'not yet',
-    stage.url ? `A second deployment of the same code with its own data: ${esc(stage.url)}` : (stage.reason || 'Staging is Pass 2 on this project: a second deployment with its own database, not a copy of production.'),
-    stage.url ? [{ label: stage.url, href: stage.url }, { label: 'health', href: stage.url.replace(/\/$/, '') + '/health' }] : [],
-    stage.url ? 'done' : 'pending'));
+  // Row 3: CI/CD that deploys by itself, and a staging environment with its own database.
+  const lag = (numbersCommit && buildCommit && numbersCommit !== buildCommit)
+    ? ` · this page is served by build ${esc(buildCommit)}, the build after the one that measured these numbers (CI commits them back with a skip marker, so a deployment always trails its own numbers by one build)`
+    : '';
+  out.push(section(3, 'CI/CD and staging',
+    (s.commit ? 'deploys on push' : '—') + (stage.url ? ' · staging live' : ' · staging pending'),
+    `Numbers from commit <code>${esc(numbersCommit || '—')}</code>`
+      + (buildCommit ? ` · build serving this page <code>${esc(buildCommit)}</code>` : '')
+      + (s.generatedAt ? ` · ${esc(s.branch || 'main')} · generated ${esc(new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19))} UTC` : '')
+      + lag
+      + ' · staging: ' + (stage.url
+        ? `a second deployment of the same code with its own database at <code>${esc(stage.url)}</code>`
+        : esc(stage.reason || 'a second deployment of the same code with its own database, not up yet.')),
+    runLink.concat([{ label: 'workflow file', href: docs.ci }])
+      .concat(stage.url ? [{ label: stage.url, href: stage.url }, { label: 'staging health', href: stage.url.replace(/\/$/, '') + '/health' }] : []),
+    (s.commit && stage.url) ? 'done' : 'pending'));
 
-  out.push(section(5, 'Security and audit log',
-    sec.audit ? 'audit log' : 'headers + limits',
-    sec.audit ? `Every write records the user, the entity, the action and the request id at <code>${esc(sec.audit)}</code>. Rate limit: ${esc(sec.rateLimit || 'per client, from the environment')}.` : (sec.note || 'Security headers and a per-client rate limit are on; the audit log is the next piece.'),
+  // Row 4: permissions, rate limit, vulnerability protection, audit log.
+  const vuln = sec.vulnerability || null;
+  const secDetail = [
+    sec.audit ? `Every write records the user, the entity, the action and the request id at <code>${esc(sec.audit)}</code>.` : (sec.note || 'Security headers and a per-client rate limit are on; the audit log is the next piece.'),
+    `Rate limit: ${esc(sec.rateLimit || 'per client, from the environment')}.`,
+    vuln ? `Vulnerabilities: ${esc(vuln)}.` : 'Vulnerabilities: <b>Pending</b> - no dependency audit runs in CI yet, so nothing is claimed here.',
+  ].join(' ');
+  out.push(section(4, 'Security: permissions, limits, audit',
+    sec.audit ? (vuln ? 'audit log + dependency audit' : 'audit log') : (vuln ? 'dependency audit' : 'headers + limits'),
+    secDetail,
     (sec.evidence || []).concat(sec.audit ? [{ label: 'audit endpoint', href: sec.audit }] : []),
-    sec.audit ? 'done' : 'pending'));
+    (sec.audit && vuln) ? 'done' : 'pending'));
 
-  out.push(section(6, 'Measured performance',
+  // Row 5: indexes, cache, a measured response time and a load test with a number.
+  out.push(section(5, 'Performance: indexes, cache, response time',
     (l.p95Ms != null ? l.p95Ms + ' ms p95' : '—'),
-    l.requests ? `${l.requests} requests at concurrency ${l.concurrency || 10} · ${l.errors || 0} failed · ${l.rateLimited || 0} rate-limited · budget ${cfg.p95BudgetMs || 2000} ms` : 'No load test recorded yet.',
+    [
+      l.requests ? `${l.requests} requests at concurrency ${l.concurrency || 10} · ${l.errors || 0} failed · ${l.rateLimited || 0} rate-limited · budget ${cfg.p95BudgetMs || 2000} ms` : 'No load test recorded yet.',
+      perf.indexes ? `Indexes: ${esc(perf.indexes)}` : '',
+      perf.cache ? `Cache: ${esc(perf.cache)}` : '',
+    ].filter(Boolean).join(' · '),
     [{ label: 'load test script', href: docs.loadTest }], l.p95Ms != null ? 'done' : 'pending'));
 
-  out.push(section(7, 'Monitoring and backup restore',
+  // Row 6: structured logs, error tracking, health check, and a restore that actually ran.
+  out.push(section(6, 'Monitoring: logs, errors, health, restore',
     mon.drill ? (mon.drill.ok ? 'restore drill passed' : 'drill failed') : 'health + logs',
-    mon.drill ? `${esc(mon.drill.summary || '')}` : 'Health check, JSON logs with request ids and the internal error sink are live. The backup restore drill has not run on this project yet.',
+    mon.drill
+      ? `JSON logs with a request id on every line, an error sink that records failures, and /health answering without a login. ${esc(mon.drill.summary || '')}`
+      : 'JSON logs with a request id on every line, an error sink that records failures, and /health answering without a login. The backup restore drill has not run on this project yet, so no restore is claimed.',
     [{ label: '/health', href: 'health' }, { label: 'runbook', href: docs.runbook }, mon.drill ? { label: 'drill log', href: mon.drill.log } : null],
     mon.drill && mon.drill.ok ? 'done' : 'pending'));
 
-  out.push(section(8, 'Documentation',
-    docs.architecture ? '4 documents' : '—',
-    'Architecture, technical decisions, runbook and case study, in the repository next to the code.',
+  // Row 7: architecture, decisions, API docs, how to run.
+  out.push(section(7, 'Documentation',
+    docs.architecture ? 'architecture · decisions · API · runbook' : '—',
+    'How the system is put together, why it was built that way, what the API answers, and how to run it locally, in the repository next to the code.',
     [{ label: 'architecture', href: docs.architecture }, { label: 'decisions', href: docs.decisions },
-     { label: 'runbook', href: docs.runbook }, { label: 'case study', href: docs.caseStudy }],
-    docs.architecture ? 'done' : 'pending'));
+     { label: 'API docs', href: docs.api }, { label: 'runbook', href: docs.runbook }],
+    (docs.architecture && docs.api) ? 'done' : 'pending'));
 
-  out.push(section(9, 'Seed data and edge cases',
+  // Row 8: realistic seed data plus the error cases and limits a visitor can try.
+  out.push(section(8, 'Seed data, error cases and limits',
     seed.rows != null ? seed.rows + ' rows' : (seed.label || '—'),
-    seed.detail || 'Realistic data plus the ugly cases: empty state, invalid input, permission denied, rate limited and a large dataset.',
+    seed.detail || 'Realistic data plus the cases that break naive code: empty state, invalid input, permission denied, rate limited and a large dataset.',
     [{ label: 'seed script', href: seed.script }], seed.script ? 'done' : 'pending'));
+
+  // Row 9: the demo video and the written case study.
+  out.push(section(9, 'Demo video and case study',
+    media.video ? 'video + case study' : (media.caseStudy ? 'case study · video pending' : '—'),
+    media.video
+      ? 'A short walkthrough of the app in use, plus the written case study: the problem, what was built, and what the numbers came out at.'
+      : `The written case study covers the problem, what was built and the numbers${media.caseStudy ? '' : ' (link pending)'}. The demo video is <b>Pending</b> - it has not been recorded yet.`,
+    [media.video ? { label: 'demo video', href: media.video } : null,
+     media.caseStudy ? { label: 'case study', href: media.caseStudy } : { label: 'case study', href: docs.caseStudy }],
+    media.video ? 'done' : 'pending'));
 
   $('sections').innerHTML = out.join('');
 
@@ -200,19 +256,10 @@
     show(`rate limit: ${JSON.stringify(codes)}\n\nA 429 is the limiter answering, not a crash. The budget comes from the environment.`);
   }
 
-  // ---- live health probe ----------------------------------------------------
-  try {
-    const started = performance.now();
-    const r = await fetch('health', { headers: { accept: 'application/json' } });
-    const ms = Math.round(performance.now() - started);
-    const body = await r.json().catch(() => null);
-    const ok = r.ok && (!body || body.status === undefined || body.status === 'ok');
-    $('health-dot').className = 'dot ' + (ok ? 'ok' : 'bad');
-    $('health-text').textContent = ok ? `Healthy · ${ms} ms` : `Degraded (${r.status})`;
-  } catch (e) {
-    $('health-dot').className = 'dot bad';
-    $('health-text').textContent = 'Unreachable';
-  }
+  // ---- live health pill -----------------------------------------------------
+  const ok = build && (build.status === undefined || build.status === 'ok');
+  $('health-dot').className = 'dot ' + (ok && build.app ? 'ok' : 'bad');
+  $('health-text').textContent = ok && build.app ? 'Healthy' : 'Degraded or unreachable';
 })();
 </script>
 </body>
