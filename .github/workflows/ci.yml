@@ -54,7 +54,9 @@ jobs:
           echo "app did not become healthy"; tail -40 /tmp/app.log; exit 1
 
       - name: End-to-end checks against the running app
-        run: python tests/e2e_http.py http://127.0.0.1:8000 2>&1 | tee e2e.log
+        run: |
+          set -o pipefail
+          python tests/e2e_http.py http://127.0.0.1:8000 2>&1 | tee e2e.log
 
       - name: Load test (p95 budget 2000 ms)
         env:
