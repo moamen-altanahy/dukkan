@@ -46,17 +46,22 @@ class AuthError(Exception):
     pass
 
 
-def _migrate_audit(con):
-    """A shop created before this change has an audit table without ip and request_id."""
-    try:
-        cols = {r[1] for r in con.execute("PRAGMA table_info(audit)")}
-    except Exception:
-        # Postgres has no PRAGMA, and this ran at import time on the deployed app, which took
-        # every route down with "syntax error at or near PRAGMA". Ask the catalogue instead.
+def _migrate_audit(con, is_postgres=False):
+    """A shop created before this change has an audit table without ip and request_id.
+
+    The two databases need different questions, and asking the wrong one is not a small mistake:
+    PRAGMA on Postgres raises, which aborts the transaction, and this runs at import time - the
+    deployed app answered FUNCTION_INVOCATION_FAILED on every route until the question was right.
+    """
+    if is_postgres:
         rows = con.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_name = 'audit'"
         ).fetchall()
         cols = {r[0] for r in rows}
+    else:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(audit)")}
+    if not cols:
+        return  # no audit table yet; the schema creates it with both columns
     for name in ("ip", "request_id"):
         if name not in cols:
             con.execute(f"ALTER TABLE audit ADD COLUMN {name} TEXT")
@@ -91,7 +96,7 @@ class Auth:
     def _con(self):
         con = self.db.connect() if self.db else sqlite3.connect(self.path)
         try:
-            _migrate_audit(con)
+            _migrate_audit(con, is_postgres=bool(self.db and self.db.dsn))
         except sqlite3.Error:
             # A read-only or brand-new file has nothing to migrate; the schema above covers new ones.
             pass
