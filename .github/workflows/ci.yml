@@ -99,6 +99,10 @@ jobs:
             e2e.log
             status.json
 
+      - name: Coverage threshold
+        run: |
+          python -c "import json,os,sys;c=json.load(open('coverage.json'))['totals'];min=float(os.environ.get('COVERAGE_MIN','75'));pct=c['percent_covered'];print('line coverage',round(pct,1),'% against a floor of',min,'%');sys.exit(1 if pct<min else 0)"
+
       - name: Commit the status file so the deployment shows this run
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
