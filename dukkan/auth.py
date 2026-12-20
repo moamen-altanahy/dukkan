@@ -48,7 +48,15 @@ class AuthError(Exception):
 
 def _migrate_audit(con):
     """A shop created before this change has an audit table without ip and request_id."""
-    cols = {r[1] for r in con.execute("PRAGMA table_info(audit)")}
+    try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(audit)")}
+    except Exception:
+        # Postgres has no PRAGMA, and this ran at import time on the deployed app, which took
+        # every route down with "syntax error at or near PRAGMA". Ask the catalogue instead.
+        rows = con.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'audit'"
+        ).fetchall()
+        cols = {r[0] for r in rows}
     for name in ("ip", "request_id"):
         if name not in cols:
             con.execute(f"ALTER TABLE audit ADD COLUMN {name} TEXT")
