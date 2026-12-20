@@ -1,52 +1,63 @@
-# Architecture — Dukkan: Small-Store Management System
+# Architecture — Dukkan (دكان)
 
-دكان: نظام إدارة متجر صغير
+**What it is.** A management system for an Egyptian grocery shop: sales, stock, returns and double-entry books in one place, with
+a web UI, a documented API and real user accounts. The shop's till, stock notebook and books become one set of rows, so "what did
+the shop earn" is a query rather than an argument.
 
-## What it does
+**Live.** https://dukkan-tan.vercel.app · **API docs.** https://dukkan-tan.vercel.app/docs ·
+**Code.** https://github.com/moamen-altanahy/dukkan
 
-A small shop's day: catalogue, invoices, returns, stock movements, profit reports and a backup/restore, each shop isolated with its own database file and its own audit trail.
+## Components
 
-## Shape
+| Layer | Technology | Why |
+| --- | --- | --- |
+| App | Python routes in `dukkan/api.py` | small surface, and the accounting rules stay in plain Python |
+| Books | `dukkan/ledger.py`, `dukkan/analytics.py` | double-entry posting, trial balance, P&L and stock valuation as functions over rows |
+| Data | `dukkan/db.py`, `dukkan/sql.py` | one data layer with the SQL in one place, so schema and queries are reviewable together |
+| Auth | `dukkan/auth.py` | real accounts, sessions and a password change route |
+| Backup | `dukkan/backup.py` | an export an owner can take and keep |
+| Hosting | Vercel Python runtime; `Procfile` and `render.yaml` for a plain host | the same app runs either way |
 
-- Runtime: Python 3.11, FastAPI, SQLite per shop (Postgres when DATABASE_URL is set)
-- Entry points: api/index.py (Vercel function), dukkan/api.py (app factory), dukkan/static/index.html (Arabic UI)
-- Data: One SQLite file per shop: products, invoices, returns, payments, audit log; every user only reaches their own shop
-- Operations endpoints added by the production kit: `GET /health`, `GET /status`, `GET /status.json`,
-  `POST /api/errors`, `GET /api/errors/summary`.
+## Shop rules
 
-## Request path
+```
+checkout        a tax-inclusive invoice; an order that would oversell fails and changes nothing
+stock           decremented inside the same transaction as the invoice
+returns         put stock back and credit the invoice, both written in one transaction
+books           every invoice and return posts a balanced journal entry; the trial balance is derived
+reports         P&L, trial balance, stock valuation and an analytics summary, all from the postings
+```
 
-1. A request arrives with (or is given) an `X-Request-ID`. Every response carries it back.
-2. Security headers are set once, in one place, before any route runs.
-3. Writes pass a per-client rate limit whose budget comes from the environment, so CI can raise it.
-4. The route validates its input, runs its query or transaction, and answers JSON.
-5. The access log writes one JSON object per line: timestamp, level, request id, method, path, status, duration.
-6. An unexpected failure answers a JSON error with the request id and logs the stack under the same id, so a
-   user's screenshot can be traced to one log line.
+## Data model
+
+| Table | Carries |
+| --- | --- |
+| `users`, `sessions` | accounts and their sessions |
+| `products` | name, price, cost, stock, reorder level |
+| `invoices`, `invoice_items` | the sale, its lines and its total |
+| `returns`, `return_items` | what came back and what it credited |
+| `journal_entries`, `journal_lines` | the double-entry book behind every posting |
+| `audit_log` | who wrote what, with the request id |
+| `error_events` | browser and server errors |
+
+Invariants: stock never goes negative (the check and the decrement are in the invoice transaction); every journal entry balances;
+a return credits exactly what the invoice charged; the trial balance is computed, never stored.
 
 ## Routes
 
-- `POST /api/signup`
-- `POST /api/login`
-- `GET /api/products`
-- `POST /api/invoices`
-- `POST /api/returns`
-- `GET /api/reports`
-- `GET /api/backup`
-- `POST /api/restore`
+- `GET /` the app, `GET /api/health`, `POST /api/signup`, `POST /api/login`, `POST /api/logout`, `GET /api/me`,
+  `POST /api/password`
+- `GET /api/products`, `GET /api/invoices`, `GET /api/returns`
+- `GET /api/reports/pl`, `GET /api/reports/trial-balance`, `GET /api/reports/stock`, `GET /api/analytics/summary`
 
-## Where the numbers on /status come from
+## Where the numbers on the status page come from
 
-`.github/workflows/ci.yml` runs the test suite with coverage, starts the app, runs the end-to-end checks and
-the load test, then `scripts/status-report.mjs` (or `status_report.py`) writes `status.json` from those
-outputs and commits it back with `[skip ci]`. The deployed app serves that file at `/status.json` and renders
-it at `/status`. No number on that page is typed by hand.
+CI runs the suite with coverage, starts the app, runs the end-to-end checks over HTTP and the load test (200 requests), then
+`status_report.py` writes `status.json`, which `/status` renders. The committed run records 86 tests passed, 0 failed, coverage of
+85.59% statements and a p95 of 23.5 ms over 200 requests with 0 errors.
 
-## Health
+## Known limits
 
-`/health` checks the dependencies the app cannot work without (the database, and the cache where there is
-one) and answers 200 when they respond, 503 when one does not. It never needs a login, so a monitor can call it.
-
-## Limits of the free tier
-
-See `docs/DECISIONS.md`, section "Limits of the free tier".
+- No restore drill recorded in `status.json`.
+- The shop is a demo grocery; the products and prices are its own list, not a real shop's ledger.
+- No staging deployment with its own database.

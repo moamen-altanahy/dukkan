@@ -1,29 +1,101 @@
-# Case study — Dukkan: Small-Store Management System
+# Case study: Dukkan, a neighbourhood shop with one set of books
+
+**Live.** https://dukkan-tan.vercel.app · **API docs.** https://dukkan-tan.vercel.app/docs ·
+**Code.** https://github.com/moamen-altanahy/dukkan
+
+Numbers below come from `status.json` (19 December 2026).
 
 ## The problem
 
-A corner shop keeps its day in a notebook: sales, returns, what is left on the shelf, and what the month made. When the notebook is lost or the cashier miscounts, there is no way to reconstruct the day, and a shared spreadsheet gives every shop the same numbers.
+A neighbourhood shop keeps three notebooks: the till, the stock and the books. At the end of the month nobody can say what the shop
+earned, because the three disagree and nobody wrote down why. Off-the-shelf systems are priced for a chain.
 
-## The solution
+## What was built
 
-A small shop's day: catalogue, invoices, returns, stock movements, profit reports and a backup/restore, each shop isolated with its own database file and its own audit trail.
+A shop system where the sale is the unit of work: checkout writes a tax-inclusive invoice, decrements stock and posts a balanced
+journal entry in one transaction, or changes nothing. Returns put stock back and credit the invoice, with their own entry. The P&L,
+trial balance, stock valuation and an analytics summary are derived from the postings. There are real accounts (signup, login,
+password change) so the audit trail knows who did what, and a documented API with a guided demo.
 
-## What was hard
+## How it is put together
 
-["Isolation had to be real: each shop is a separate SQLite file and a user can only reach their own, so a bug in one route cannot leak another shop's books.", 'Invoices, returns and stock have to agree after a restore, so the backup is validated before it replaces anything and the previous state is kept.', 'The Arabic interface and the audit log had to work on a serverless host whose filesystem is read-only except /tmp.']
+Python with a small routing layer, the accounting rules in `ledger.py` and `analytics.py`, one data layer in `db.py` and `sql.py`,
+server-rendered pages plus a JSON API at `/docs`. Detail in `docs/ARCHITECTURE.md`; the reasoning in `docs/DECISIONS.md`.
 
-## Result
+## The hard parts, and what was done about them
 
-Measured on the deployment itself, from the run the status page links to:
+**A sale that cannot half-happen.** The invoice, its lines, the stock decrement and the journal entry are one transaction; an order
+that would oversell fails and leaves nothing behind.
 
-- **82 tests passing** (74 unit/integration, 8 end-to-end), 0 failing.
-- **84.7% line coverage**, 84.7% branch coverage, measured by the runner with the exclusions written in the config.
-- **27.2 ms p95** over 200 requests at concurrency 10, 0 failed and 0 rate-limited.
-- Run 50283943260 on commit 8d66e5db34, 2026-12-18T11:17:04.335160+00:00.
+**Books that can be audited.** Double entry with a derived trial balance means a mistake is a reversing entry, not an edit. The trial
+balance endpoint answers `balanced` directly, the first thing to check in an incident.
 
-These numbers are written by CI into `status.json` and rendered at `/status`; none of them is typed by hand.
+**Returns linked to the invoice they credit.** A return has to name the invoice, so "what came back and what did it cost" is
+answerable months later.
+
+**Real accounts.** Signup and login exist because the books belong to a shop with staff, and an audit trail is worthless if everyone
+shares one login.
+
+## Numbers, measured
+
+| Measure | Number | Where it came from |
+| --- | --- | --- |
+| Tests | 86 (78 unit, 8 end-to-end), 0 failed | `status.json`, 19 December 2026 |
+| Coverage | 85.59% statements, branches, functions and lines | the coverage summary of that run |
+| Response time | p95 23.5 ms over 200 requests, 0 errors | the load test in that run |
+
+## What is deliberately not there
+
+No payroll, no supplier purchase orders and no multi-branch support: the shop is one counter. No restore drill recorded, and no
+staging deployment with its own database.
 
 ---
 
-Numbers in this case study come from the status page of the live deployment (`/status`), which is written by
-the CI pipeline from the real test, coverage and load runs.
+# دراسة حالة: دكان — محل حارة بدفتر واحد
+
+**النسخة الشغالة.** https://dukkan-tan.vercel.app · **توثيق الـAPI.** https://dukkan-tan.vercel.app/docs ·
+**الكود.** https://github.com/moamen-altanahy/dukkan
+
+الأرقام تحت من `status.json` (19 ديسمبر 2026).
+
+## المشكلة
+
+محل حارة بيحتفظ بتلات دفاتر: الكاشير، والمخزون، والحسابات. آخر الشهر محدش يقدر يقول المحل كسب كام، لأن التلاتة مختلفين ومحدش كتب
+ليه. والأنظمة الجاهزة مسعّرة لسلسلة مش لمحل.
+
+## إيه اللي اتبنى
+
+نظام محل البيع فيه وحدة الشغل: الكاشير بيكتب فاتورة شاملة الضريبة، وينقّص المخزون، ويرحّل قيد مزدوج متوازن في transaction واحدة،
+أو مفيش حاجة بتحصل. والمرتجعات بترجّع المخزون وتخصم من الفاتورة بقيد لوحده. والأرباح والخسائر وميزان المراجعة وتقييم المخزون
+وملخص تحليلي كلهم مشتقين من القيود. وفيه حسابات حقيقية (تسجيل، دخول، تغيير كلمة سر) عشان سجل التدقيق يعرف مين عمل إيه، وAPI
+موثّق مع ديمو موجّه.
+
+## إزاي مبني
+
+Python بطبقة routing صغيرة، وقواعد المحاسبة في `ledger.py` و`analytics.py`، وطبقة بيانات واحدة في `db.py` و`sql.py`، وصفحات من
+السيرفر وJSON API على `/docs`. التفاصيل في `docs/ARCHITECTURE.md` والقرارات في `docs/DECISIONS.md`.
+
+## أصعب الحاجات، وإيه اللي اتعمل فيها
+
+**بيعة مستحيل تحصل نصها.** الفاتورة وسطورها ونقصان المخزون والقيد في transaction واحدة؛ والطلب اللي هيبيع زيادة بيفشل ومبيسيبش
+حاجة.
+
+**دفاتر قابلة للتدقيق.** قيد مزدوج وميزان مراجعة مشتق معناه إن الغلطة بتتصحح بقيد عكسي مش بتعديل. وendpoint ميزان المراجعة بيرد
+`balanced` على طول، وده أول حاجة تتشيك في أي حادثة.
+
+**مرتجعات مربوطة بالفاتورة اللي بتخصم منها.** المرتجع لازم يسمّي الفاتورة، فسؤال "إيه اللي رجع وكلّفني كام" بيتجاوب بعد شهور.
+
+**حسابات حقيقية.** التسجيل والدخول موجودين لأن الدفاتر بتاعة محل فيه موظفين، وسجل التدقيق مالوش قيمة لو الكل بيستخدم حساب واحد.
+
+## الأرقام، مقاسة
+
+| المقياس | الرقم | مصدره |
+| --- | --- | --- |
+| الاختبارات | 86 (78 unit و8 end-to-end)، صفر فاشل | `status.json`، 19 ديسمبر 2026 |
+| التغطية | 85.59% في statements وbranches وfunctions وlines | ملخص التغطية لنفس التشغيل |
+| زمن الاستجابة | p95 = 23.5 مللي على 200 طلب، صفر أخطاء | اختبار الضغط في نفس التشغيل |
+
+## اللي مش موجود بالقصد
+
+مفيش مرتبات ولا أوامر شراء موردين ولا فروع متعددة: المحل كاونتر واحد. مفيش اختبار استعادة مسجل، ومفيش بيئة staging بقاعدة بيانات
+خاصة.

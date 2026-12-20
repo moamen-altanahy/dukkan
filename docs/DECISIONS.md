@@ -1,43 +1,44 @@
-# Technical decisions — Dukkan: Small-Store Management System
+# Technical decisions — Dukkan
 
-Each decision below is the one the running deployment actually takes, with the reason and the cost.
+## D-001 — The books are double-entry, not a running total
 
-## 1. Status numbers are generated files
+**Chosen.** Every invoice and every return posts a balanced entry into `journal_entries` / `journal_lines`; the trial balance, P&L
+and stock valuation are derived from those lines.
+**Rejected.** A revenue column and a cost column updated on each sale.
+**Why.** The shop's question is "did I earn", and a running total cannot be audited or corrected. A ledger can.
+**Cost.** Every write has to post, and a mistake is corrected by a reversing entry rather than by editing a number.
 
-`status.json` is written by CI from the runner's own output and committed back with `[skip ci]`. A number
-typed into the page would be a claim; this is a measurement. The committed copy says `"generated": false`
-until a real run replaces it, so an unmeasured deployment is visible as one.
+## D-002 — Overselling fails the whole checkout
 
-## 2. One operations surface for every project
+**Chosen.** The stock check and the decrement happen inside the invoice transaction; an order that would oversell fails and changes
+nothing.
+**Rejected.** Accepting the sale and fixing stock later.
+**Why.** A shop that sells what it does not have is the failure the system exists to prevent.
+**Cost.** A busy checkout can be refused, which is correct and occasionally annoying.
 
-`/health`, `/status`, `/status.json`, `/api/errors` and `/api/errors/summary` are the same shape in every
-project of the set, so a monitor, a load test and a reviewer only have to learn them once.
+## D-003 — Returns credit the invoice, in one transaction
 
-## 3. The access log is JSON lines on stdout
+**Chosen.** A return puts stock back and credits the invoice in the same transaction, with its own journal entry.
+**Rejected.** A return as a negative sale with no link to the invoice.
+**Why.** "What came back and what did it cost me" needs the link to the original sale.
+**Cost.** A return has to name the invoice, so a return without one cannot be recorded.
 
-One object per request with the request id, method, path, status and duration. Any collector reads it
-without a parser, and the request id matches the one the user sees in an error message.
+## D-004 — Real accounts, not a shared password
 
-## 4. Error tracking is internal
+**Chosen.** Signup, login, logout and a password change route; sessions server-side.
+**Rejected.** One demo login for everyone.
+**Why.** The books belong to a shop with staff; the audit trail needs to know who.
+**Cost.** A login step before anything can be tried, which the guided demo compensates for.
 
-The browser posts uncaught errors to `POST /api/errors`; the row keeps the message, stack, url, user agent
-and request id. The summary endpoint reports the count and the last few. No third-party account is needed
-and none is assumed, so the tracking works on any host.
+## D-005 — Numbers on the status page come from the run
 
-## 5. Rate limits are configuration
-
-The limit and window come from the environment (`RATE_LIMIT`, `WRITE_LIMIT_PER_HOUR`), so the CI run can
-raise them and the login and write routes keep their own tighter budgets.
-
-## 6. Each shop is its own database file
+**Chosen.** `status_report.py` writes `status.json` from the test, e2e and load outputs.
+**Rejected.** Typed numbers.
+**Why.** The page must describe the deployed code.
+**Cost.** CI needs write permission, and the commit carrying the numbers deploys.
 
 ## Limits of the free tier
 
-- Vercel's filesystem is read-only, so the shop files live under /tmp on the serverless function and do not survive a cold start; the Postgres path is used when DATABASE_URL is set.
-- Backups are a JSON export taken from inside the app, not a managed database snapshot.
-
-## What is deliberately not here
-
-- No background worker, queue or cron that the hosting plan does not provide.
-- No claim of a global rate limit where the host runs several stateless instances.
-- No customer data, no real personal data and no shared credentials in the seed.
+- No restore drill recorded.
+- No staging deployment with its own database.
+- The shop data is a demo dataset, not a real shop's ledger.

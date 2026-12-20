@@ -1,48 +1,72 @@
-# Runbook — Dukkan: Small-Store Management System
+# Runbook — Dukkan
 
-## Run it locally
+## 1. Check the service
+
+```bash
+curl -s https://dukkan-tan.vercel.app/api/health | jq .
+curl -s https://dukkan-tan.vercel.app/api/reports/trial-balance | jq '.balanced'
+```
+
+`/api/health` checks the database; the trial balance endpoint reports whether debits equal credits, the single best sign that the
+books are intact.
+
+## 2. Run it locally
 
 ```bash
 pip install -r requirements.txt
-python -m uvicorn dukkan.api:app --host 127.0.0.1 --port 8000
+python -m dukkan.seed          # products, an owner account and a set of invoices
+uvicorn dukkan.api:app --reload  # http://127.0.0.1:8000, docs at /docs
 ```
 
-Then open http://127.0.0.1:8000/health — it answers `{"status":"ok"}` when the database is reachable.
-
-## Environment
+## 3. Environment
 
 | Variable | Meaning |
 | --- | --- |
-| `PORT` | Port the app listens on |
-| `DATABASE_URL` | Database connection string where the project uses a server |
-| `RATE_LIMIT` / `WRITE_LIMIT_PER_HOUR` | Per-client request budgets |
-| `GIT_COMMIT` | Commit shown on `/health`; CI sets it |
-| `APP_VERSION` | Version shown on `/health` |
+| `DATABASE_URL` | database connection; unset means the local SQLite file |
+| `SECRET_KEY` | session signing secret |
+| `RATE_LIMIT` | request budget |
+| `APP_VERSION` | reported on `/api/health` |
 
-## Tests
+## 4. Tests, the way CI runs them
 
 ```bash
-python -m pytest -q
-node scripts/load-test.mjs        # p95 against a running copy
+pytest -q                     # unit and API tests with coverage
+python tests/e2e.py           # end-to-end over HTTP
+node scripts/load-test.mjs    # 200 requests
+python status_report.py       # writes status.json
 ```
 
-## Deploy
+## 5. Deploy
 
-Push to `main`; CI runs the suite, writes `status.json`, commits it back, and the host deploys that commit.
-Push to `staging` for the second deployment with its own data.
+Push to `main`; Vercel builds with the Python runtime. `Procfile` and `render.yaml` exist for a plain host, where `DATABASE_URL`
+and `SECRET_KEY` have to be set the same way.
 
-## Rollback
+## 6. Rollback
 
-Revert the bad commit on `main` and push. The host redeploys the previous commit; `status.json` follows it,
-so the status page always describes the code that is serving.
+Revert the commit and push. The books live in the database; a code rollback does not undo a posting, which is why corrections are
+reversing entries rather than edits.
 
-## Restore from backup
+## 7. Backup and restore
 
-The app exports a shop as JSON (`/api/backup`) and restores it after validating the file, keeping the previous state as a dated backup. On a server deployment with Postgres, `pg_dump` / `pg_restore` into a scratch database and compare row counts is the drill.
+```bash
+python -m dukkan.backup dukkan-$(date +%F).json   # writes a snapshot of the database (DUKKAN_DB, default dukkan.db)
+```
 
-## When something looks wrong
+`dukkan/backup.py` also exposes a restore path that refuses a file whose books do not balance or that has no products,
+which is the check that makes the restore worth attempting.
 
-1. `curl -s <url>/health` — 503 means a dependency is down; the body names which one.
-2. `<url>/status` — the numbers from the last CI run, including the run link.
-3. Grep the log for the request id the user reported: `requestId=<id>`.
-4. `curl -s <url>/api/errors/summary` — the last client-side errors with their request ids.
+No restore drill result is recorded in `status.json` for this project; the export is the only backup that exists.
+
+## 8. When something looks wrong
+
+1. `GET /api/health` — the database check.
+2. `GET /api/reports/trial-balance` — `balanced: false` means a posting was wrong; the lines show where.
+3. `GET /api/reports/stock` — stock and valuation per product.
+4. Take the request id from the response headers and grep the logs.
+
+| Symptom | Likely cause | What to do |
+| --- | --- | --- |
+| Checkout refused | not enough stock; the transaction refuses and changes nothing | check the product's stock |
+| Trial balance not balanced | a bad posting slipped in | find the entry in the journal and post a reversal |
+| Return refused | the invoice does not exist or is fully returned | check the invoice's remaining quantity |
+| Login fails | wrong password, or the session expired | sign in again; the password route is `POST /api/password` |
