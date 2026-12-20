@@ -160,8 +160,11 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
     def demo_video_route():
         # A recording is served from the project itself, and its absence is a 404 with a reason -
         # never an HTML page at 200, which looks like it worked.
-        candidate = Path(__file__).resolve().parent.parent / "docs" / "walkthrough-video.mp4"
-        if not candidate.exists():
+        here = Path(__file__).resolve()
+        candidate = next((c for c in (here.parent.parent / "docs" / "walkthrough-video.mp4",
+                                      here.parent.parent.parent / "docs" / "walkthrough-video.mp4",
+                                      Path.cwd() / "docs" / "walkthrough-video.mp4") if c.exists()), None)
+        if candidate is None:
             return JSONResponse({"error": "no recording for this project yet",
                                  "expected": "docs/walkthrough-video.mp4"}, status_code=404)
         return FileResponse(str(candidate), media_type="video/mp4", filename="walkthrough-video.mp4")
