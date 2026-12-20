@@ -1,0 +1,65 @@
+name: Alerts
+
+# Watches the deployed site and tells someone when it is not right: an unhealthy /health, a site
+# that does not answer, or more client errors in a day than the budget. An issue in this repository
+# is the destination, so the notification arrives as mail without a new service or a card.
+
+on:
+  schedule:
+    - cron: '29 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    env:
+      SITE: dukkan
+      BASE_URL: https://dukkan-tan.vercel.app
+      ERROR_BUDGET: '20'
+    steps:
+      - name: Check the live site
+        id: check
+        run: |
+          set -uo pipefail
+          problems=""
+          code=$(curl -sS --max-time 25 -o /tmp/health.json -w '%{http_code}' "$BASE_URL/health" 2>/dev/null || echo 000)
+          if [ "$code" != "200" ]; then
+            problems="${problems}- GET /health answered $code"$'\n'
+          elif ! grep -q '"status":"ok"' /tmp/health.json; then
+            problems="${problems}- /health is not ok: $(head -c 300 /tmp/health.json)"$'\n'
+          fi
+          errors=$(curl -sS --max-time 25 "$BASE_URL/api/errors/summary" 2>/dev/null | python3 -c 'import json,sys;print(int(json.load(sys.stdin).get("count",0)))' 2>/dev/null || echo 0)
+          if [ "${errors:-0}" -gt "$ERROR_BUDGET" ]; then
+            problems="${problems}- $errors client errors reported in the last day (budget $ERROR_BUDGET)"$'\n'
+          fi
+          if [ -n "$problems" ]; then
+            printf '%s' "$problems" > /tmp/problems.txt
+            echo "problems=1" >> "$GITHUB_OUTPUT"
+            cat /tmp/problems.txt
+          else
+            echo "problems=0" >> "$GITHUB_OUTPUT"
+            echo "healthy: /health 200, ${errors:-0} client errors"
+          fi
+
+      - name: Open an issue so a person is told
+        if: steps.check.outputs.problems == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Alert: $SITE is not healthy ($(date -u +%Y-%m-%dT%H:%MZ))" \
+            --body-file /tmp/problems.txt
+
+      - name: Fail the run, so the notification goes out
+        if: steps.check.outputs.problems == '1'
+        run: |
+          echo "::error::the live site reported a problem; see the issue this run opened"
+          exit 1
