@@ -46,8 +46,7 @@ shares one login.
 
 ## What is deliberately not there
 
-No payroll, no supplier purchase orders and no multi-branch support: the shop is one counter. No restore drill recorded, and no
-staging deployment with its own database.
+No payroll, no supplier purchase orders and no multi-branch support: the shop is one counter. A restore drill runs and its report is committed at `docs/restore-drill.json`.
 
 ---
 

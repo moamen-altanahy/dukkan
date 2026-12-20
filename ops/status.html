@@ -167,14 +167,16 @@
     (sec.audit && vuln) ? 'done' : 'pending'));
 
   // Row 5: indexes, cache, a measured response time and a load test with a number.
+  const loadClean = l.p95Ms != null && !l.errors;
   out.push(section(5, 'Performance: indexes, cache, response time',
-    (l.p95Ms != null ? l.p95Ms + ' ms p95' : '—'),
+    (loadClean ? l.p95Ms + ' ms p95' : (l.p95Ms != null ? 'not a claim' : '—')),
     [
       l.requests ? `${l.requests} requests at concurrency ${l.concurrency || 10} · ${l.errors || 0} failed · ${l.rateLimited || 0} rate-limited · budget ${cfg.p95BudgetMs || 2000} ms` : 'No load test recorded yet.',
+      (l.p95Ms != null && l.errors) ? `The load run errored on ${l.errors} of ${l.requests} requests, so the timing above is not a performance number until the target answers cleanly.` : '',
       perf.indexes ? `Indexes: ${esc(perf.indexes)}` : '',
       perf.cache ? `Cache: ${esc(perf.cache)}` : '',
     ].filter(Boolean).join(' · '),
-    [{ label: 'load test script', href: docs.loadTest }], l.p95Ms != null ? 'done' : 'pending'));
+    [{ label: 'load test script', href: docs.loadTest }], loadClean ? 'done' : 'pending'));
 
   // Row 6: structured logs, error tracking, health check, and a restore that actually ran.
   out.push(section(6, 'Monitoring: logs, errors, health, restore',

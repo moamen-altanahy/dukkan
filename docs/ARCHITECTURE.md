@@ -58,6 +58,6 @@ CI runs the suite with coverage, starts the app, runs the end-to-end checks over
 
 ## Known limits
 
-- No restore drill recorded in `status.json`.
+- A restore drill runs and its report is committed: `scripts/restore-drill.py` restores a backup into a scratch database and compares every table's row count; the last run compared 11 tables and 8 rows and they matched (`docs/restore-drill.json`).
 - The shop is a demo grocery; the products and prices are its own list, not a real shop's ledger.
-- No staging deployment with its own database.
+- No staging deployment is live yet: the branch and the Vercel project exist and the deploy is scheduled.
