@@ -54,11 +54,30 @@ def _tests_block(unit_passed, unit_failed, e2e_passed, e2e_failed):
             "total": total, "passed": passed, "failed": failed}
 
 
+def summarize_audit(raw):
+    """Counts by severity from the audit tool's own output. Published, never hidden."""
+    if not raw:
+        return None
+    from datetime import date
+    if isinstance(raw, dict) and "metadata" in raw:
+        m = (raw.get("metadata") or {}).get("vulnerabilities") or {}
+        crit, high, mod, low = m.get("critical", 0), m.get("high", 0), m.get("moderate", 0), m.get("low", 0)
+        return {"tool": "npm audit", "critical": crit, "high": high, "moderate": mod, "low": low,
+                "total": crit + high + mod + low, "at": date.today().isoformat()}
+    deps = raw if isinstance(raw, list) else raw.get("dependencies", [])
+    if deps:
+        n = sum(len(d.get("vulns", []) or []) for d in deps)
+        return {"tool": "pip-audit", "critical": 0, "high": 0, "moderate": 0, "low": 0, "total": n,
+                "note": "pip-audit reports advisories without severity scores", "at": date.today().isoformat()}
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coverage", default="coverage.json")
     parser.add_argument("--junit", default="junit.xml")
     parser.add_argument("--load", default="load-results.json")
+    parser.add_argument("--audit", default="audit.json")
     parser.add_argument("--e2e", default="e2e.log")
     parser.add_argument("--whats-new", default="docs/whats-new.json")
     parser.add_argument("--out", default="status.json")
@@ -76,6 +95,7 @@ def main() -> None:
             e2e_passed, e2e_failed = int(match.group(1)), int(match.group(2))
 
     load = read_json(args.load)
+    audit = read_json(args.audit)
     whats_new = read_json(args.whats_new).get("items", [])
 
     status = {
@@ -90,6 +110,7 @@ def main() -> None:
             if os.environ.get("GITHUB_RUN_ID")
             else None
         ),
+        "audit": summarize_audit(audit),
         "tests": _tests_block(passed, failed, e2e_passed, e2e_failed),
         "coverage": {
             "statements": coverage.get("percent_covered", 0),
