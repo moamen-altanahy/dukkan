@@ -25,6 +25,7 @@ import os
 import re
 import secrets
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,6 +34,8 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 
 STARTED_AT = time.time()
 _DEFAULT_STATUS = Path(__file__).resolve().parent.parent / "status.json"
+# The portfolio report pages read these public endpoints from the browser.
+_ALLOW_ORIGIN = "https://moamen-altanahy.github.io"
 _DEFAULT_PAGE = Path(__file__).resolve().parent / "status.html"
 _DEFAULT_ERRORS = Path(os.environ.get("ERROR_SINK_FILE", "/tmp/client-errors.jsonl"))
 
@@ -73,6 +76,34 @@ def _commit_id() -> str:
         except Exception:  # noqa: BLE001 - no file is a normal answer
             continue
     return "dev"
+
+
+
+def _fresh_status_body(status_path: Path) -> str:
+    """Read the numbers from the branch at request time, as the page does, and fall back to the
+    baked copy. An endpoint that answers a stale file while the page answers fresh numbers is a
+    difference nobody can explain."""
+    baked = (status_path.read_text(encoding="utf-8") if status_path.exists()
+             else json.dumps({"generated": False, "note": "written by CI"}))
+    url = None
+    try:
+        cfg = json.loads((status_path.parent / "status-sections.json").read_text(encoding="utf-8"))
+        url = cfg.get("numbersUrl")
+    except Exception:  # noqa: BLE001 - no config means the baked copy is all there is
+        url = None
+    if not url:
+        return baked
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "status-endpoint"})
+        with urllib.request.urlopen(request, timeout=2.0) as answer:
+            parsed = json.loads(answer.read().decode("utf-8"))
+        body = parsed.get("ci") if isinstance(parsed.get("ci"), dict) and parsed["ci"].get("tests") else parsed
+        if not isinstance(body, dict) or not body.get("tests"):
+            return baked
+        body["source"] = "branch"
+        return json.dumps(body, ensure_ascii=False)
+    except Exception:  # noqa: BLE001 - the baked copy is the fallback and says so
+        return baked
 
 
 def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
@@ -160,8 +191,11 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
     def demo_video_route():
         # A recording is served from the project itself, and its absence is a 404 with a reason -
         # never an HTML page at 200, which looks like it worked.
-        candidate = Path(__file__).resolve().parent.parent / "docs" / "walkthrough-video.mp4"
-        if not candidate.exists():
+        here = Path(__file__).resolve()
+        candidate = next((c for c in (here.parent.parent / "docs" / "walkthrough-video.mp4",
+                                      here.parent.parent.parent / "docs" / "walkthrough-video.mp4",
+                                      Path.cwd() / "docs" / "walkthrough-video.mp4") if c.exists()), None)
+        if candidate is None:
             return JSONResponse({"error": "no recording for this project yet",
                                  "expected": "docs/walkthrough-video.mp4"}, status_code=404)
         return FileResponse(str(candidate), media_type="video/mp4", filename="walkthrough-video.mp4")
@@ -190,10 +224,9 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
 
     @app.get("/status.json", include_in_schema=False)
     def status_json():
-        if not status_path.exists():
-            return JSONResponse({"generated": False, "note": "written by CI"}, status_code=200)
-        return Response(status_path.read_text(encoding="utf-8"), media_type="application/json",
-                        headers={"Cache-Control": "no-cache"})
+        return Response(_fresh_status_body(status_path), media_type="application/json",
+                        headers={"Cache-Control": "no-cache",
+                                 "Access-Control-Allow-Origin": _ALLOW_ORIGIN})
 
     @app.get("/status-sections.json", include_in_schema=False)
     def status_sections():
@@ -201,7 +234,8 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         if not path.exists():
             return JSONResponse({})
         return Response(path.read_text(encoding="utf-8"), media_type="application/json",
-                        headers={"Cache-Control": "no-cache"})
+                        headers={"Cache-Control": "no-cache",
+                                 "Access-Control-Allow-Origin": _ALLOW_ORIGIN})
 
     @app.get("/status", include_in_schema=False, response_class=HTMLResponse)
     def status_page_route():
