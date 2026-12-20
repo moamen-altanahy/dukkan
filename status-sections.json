@@ -80,5 +80,6 @@
   },
   "media": {
     "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md"
-  }
+  },
+  "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/dukkan/main/status.json"
 }

@@ -85,7 +85,21 @@
     </div>`;
   }
 
-  const [s, cfg] = await Promise.all([loadJson('status.json', {}), loadJson('status-sections.json', {})]);
+  const cfg = await loadJson('status-sections.json', {});
+  // The numbers are read from the branch at request time, because CI commits them back after the build
+  // that produced them: a file baked into this deployment always describes the run before. The baked
+  // copy is the fallback, and the page says which one answered instead of hiding the difference.
+  let numbersSource = 'baked copy in this deployment';
+  let s = await loadJson('status.json', {});
+  if (cfg.numbersUrl) {
+    const live = await loadJson(cfg.numbersUrl + '?t=' + Date.now(), null);
+    if (live && typeof live === 'object' && Object.keys(live).length) {
+      s = live.ci ? live.ci : live;   // accept both shapes: the bare object and one wrapped under .ci
+      numbersSource = 'live from the branch';
+    }
+  } else if (s.ci) {
+    s = s.ci;
+  }
 
   // Which build is serving this page? CI commits the numbers back with [skip ci], so the page a
   // deployment serves trails its own numbers by one build. Show both commits instead of hiding it.
@@ -143,6 +157,7 @@
       + (buildCommit ? ` · build serving this page <code>${esc(buildCommit)}</code>` : '')
       + (s.generatedAt ? ` · ${esc(s.branch || 'main')} · generated ${esc(new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19))} UTC` : '')
       + lag
+      + ` · numbers read from: ${esc(numbersSource)}`
       + ' · staging: ' + (stage.url
         ? `a second deployment of the same code with its own database at <code>${esc(stage.url)}</code>`
         : esc(stage.reason || 'a second deployment of the same code with its own database, not up yet.')),

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -123,6 +124,9 @@ def main() -> None:
         "whatsNew": whats_new,
     }
     Path(args.out).write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not status["tests"].get("valid", True):
+        print("status: the test counts do not add up - " + str(status["tests"].get("reason")), file=sys.stderr)
+        sys.exit(2)
     print(f"status written to {args.out}: {status['tests']['total']} tests, coverage {status['coverage']['lines']}%")
 
 
