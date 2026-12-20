@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "source": "drillshop.db",
+  "startedAt": "2026-12-20T00:04:16Z",
+  "tables": {
+    "accounts": 7,
+    "audit": 1,
+    "entries": 0,
+    "entry_lines": 0,
+    "invoice_lines": 0,
+    "invoices": 0,
+    "products": 0,
+    "return_lines": 0,
+    "returns": 0,
+    "settings": 0,
+    "users": 0
+  },
+  "restored": {
+    "accounts": 7,
+    "audit": 1,
+    "entries": 0,
+    "entry_lines": 0,
+    "invoice_lines": 0,
+    "invoices": 0,
+    "products": 0,
+    "return_lines": 0,
+    "returns": 0,
+    "settings": 0,
+    "users": 0
+  },
+  "rows": 8,
+  "summary": "backup and restore drill run 2026-12-20T00:04:16Z: 11 tables and 8 rows in the live database, identical after restoring the backup into a scratch file",
+  "finishedAt": "2026-12-20T00:04:16Z"
+}
