@@ -63,7 +63,8 @@ def _request_id(request) -> str:
 
 def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
             status_file: str | Path | None = None, status_page: str | Path | None = None,
-            errors_file: str | Path | None = None, version: str | None = None) -> None:
+            errors_file: str | Path | None = None, version: str | None = None,
+            demo_txn=None) -> None:
     status_path = Path(status_file) if status_file else _DEFAULT_STATUS
     page_path = Path(status_page) if status_page else _DEFAULT_PAGE
     errors_path = Path(errors_file) if errors_file else _DEFAULT_ERRORS
@@ -107,7 +108,7 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
             "status": "ok" if ok else "degraded",
             "app": app_name,
             "version": app_version,
-            "commit": os.environ.get("GIT_COMMIT", os.environ.get("VERCEL_GIT_COMMIT_SHA", "dev"))[:12],
+            "commit": (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT") or "dev")[:12],
             "uptimeSeconds": round(time.time() - STARTED_AT),
             "checks": checks,
         }
@@ -127,6 +128,19 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         hits.append(now)
         _demo_hits[client] = hits
         return {"ok": True, "remaining": _demo_budget - len(hits)}
+
+    @app.post("/demo/rollback", include_in_schema=False)
+    def demo_rollback():
+        # A real transaction that fails on purpose. The answer carries the row count before and
+        # after, so a visitor can see the row did not land instead of being told it did not.
+        if demo_txn is None:
+            return JSONResponse({"error": "this project has no rollback probe wired yet",
+                                 "note": "the page only offers this button where the probe exists"},
+                                status_code=501)
+        try:
+            return demo_txn()
+        except Exception as exc:  # noqa: BLE001 - the failure is the demonstration
+            return JSONResponse({"error": str(exc)[:300]}, status_code=500)
 
     @app.get("/demo/limited", include_in_schema=False)
     def demo_limited(request: Request):
