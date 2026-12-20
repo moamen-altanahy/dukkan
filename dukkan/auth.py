@@ -93,6 +93,10 @@ class Auth:
         finally:
             con.close()
 
+    def connection(self):
+        """A connection to this database, for callers that need their own transaction."""
+        return self._con()
+
     def _con(self):
         con = self.db.connect() if self.db else sqlite3.connect(self.path)
         try:

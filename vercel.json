@@ -4,9 +4,17 @@
     {
       "src": "api/index.py",
       "use": "@vercel/python"
+    },
+    {
+      "src": "docs/walkthrough-video.mp4",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
+    {
+      "src": "/demo/video",
+      "dest": "/docs/walkthrough-video.mp4"
+    },
     {
       "src": "/(.*)",
       "dest": "api/index.py"

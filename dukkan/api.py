@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import analytics, auth as auth_mod, backup, db
+from .demo_probe import rollback_probe
 from .auth import Auth, AuthError
 from .sql import Db
 from .seed import load_starter_catalog
@@ -631,7 +632,8 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         probe.unlink()
         scratch.rmdir()
 
-    kit.install(app, app_name="Dukkan", db_check=_storage_ready)
+    kit.install(app, app_name="Dukkan", db_check=_storage_ready,
+                demo_txn=lambda: rollback_probe(state.accounts))
     return app
 
 
