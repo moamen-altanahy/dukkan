@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 STARTED_AT = time.time()
 _DEFAULT_STATUS = Path(__file__).resolve().parent.parent / "status.json"
@@ -155,6 +155,16 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
             return demo_txn()
         except Exception as exc:  # noqa: BLE001 - the failure is the demonstration
             return JSONResponse({"error": str(exc)[:300]}, status_code=500)
+
+    @app.get("/demo/video", include_in_schema=False)
+    def demo_video_route():
+        # A recording is served from the project itself, and its absence is a 404 with a reason -
+        # never an HTML page at 200, which looks like it worked.
+        candidate = Path(__file__).resolve().parent.parent / "docs" / "walkthrough-video.mp4"
+        if not candidate.exists():
+            return JSONResponse({"error": "no recording for this project yet",
+                                 "expected": "docs/walkthrough-video.mp4"}, status_code=404)
+        return FileResponse(str(candidate), media_type="video/mp4", filename="walkthrough-video.mp4")
 
     @app.get("/demo/limited", include_in_schema=False)
     def demo_limited(request: Request):
