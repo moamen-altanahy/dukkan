@@ -56,6 +56,8 @@
     <pre class="out" id="demo-out" style="display:none"></pre>
   </div>
 
+  <div id="boot" class="sec" role="status" aria-live="polite">Reading the numbers…</div>
+
   <p class="foot">Every number on this page is written by the CI pipeline from the test, coverage and load runs and committed back. Nothing is typed by hand. Raw data: <a href="status.json">status.json</a>.</p>
 </div>
 <script>
@@ -65,11 +67,23 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   async function loadJson(path, fallback) {
+    // A fetch with no deadline is how a status page ends up saying "checking…" forever: the
+    // request never settles, nothing renders, and a working app looks broken. Every read here
+    // gives up after four seconds and lets the page say what happened.
     try {
-      const r = await fetch(path, { headers: { accept: 'application/json' } });
+      const r = await fetch(path, { headers: { accept: 'application/json' },
+                                    signal: AbortSignal.timeout(4000) });
       if (!r.ok) return fallback;
       return await r.json();
     } catch (e) { return fallback; }
+  }
+
+  function boot(text) {
+    const el = $('boot');
+    if (!el) return;
+    if (text === null) { el.remove(); return; }
+    el.textContent = text;
+    el.hidden = false;
   }
 
   function section(n, title, value, detail, evidence, state) {
@@ -85,6 +99,7 @@
     </div>`;
   }
 
+  boot('Reading the numbers…');
   const cfg = await loadJson('status-sections.json', {});
   // The numbers are read from the branch at request time, because CI commits them back after the build
   // that produced them: a file baked into this deployment always describes the run before. The baked
@@ -105,7 +120,8 @@
   // deployment serves trails its own numbers by one build. Show both commits instead of hiding it.
   let build = {};
   try {
-    const h = await fetch('health', { headers: { accept: 'application/json' } });
+    const h = await fetch('health', { headers: { accept: 'application/json' },
+                                     signal: AbortSignal.timeout(4000) });
     build = await h.json();
   } catch (e) { build = {}; }
   const numbersCommit = s.commit ? String(s.commit).slice(0, 10) : null;
@@ -135,6 +151,18 @@
       ? `${esc(data.detail || '')} This page holds no data file and no hard-coded rows: every figure below is served from that database through the app's own API${data.api ? ' (<code>' + esc(data.api) + '</code>)' : ''}.`
       : (data.reason || 'No database and API behind this page yet.'),
     (data.evidence || []), data.engine ? 'done' : 'pending'));
+
+  if (!s || !Object.keys(s).length) {
+    $('sections').innerHTML = '<div class="sec"><h2>Numbers not read</h2>'
+      + '<div class="detail">This page could not read status.json from either the branch or this '
+      + 'deployment within four seconds. Nothing is shown rather than showing a zero, because a zero '
+      + 'would look like a measured result. Reload, or read <a href="status.json">status.json</a> directly.</div></div>';
+    boot(null);
+    // The pill must not keep saying "checking…" after the page has given up.
+    $('health-dot').className = 'dot bad';
+    $('health-text').textContent = 'health not read';
+    return;
+  }
 
   // Row 2: tests with a real coverage number, in one row.
   out.push(section(2, 'Tests and coverage',
@@ -227,6 +255,8 @@
     media.video ? 'done' : 'pending'));
 
   $('sections').innerHTML = out.join('');
+  // The placeholder goes away only once there are real sections behind it.
+  boot(null);
 
   // ---- the guided demo: real requests, no business writes -------------------
   const demo = cfg.demo || {};
