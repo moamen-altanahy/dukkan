@@ -401,6 +401,18 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         return {"ok": True}
 
     # ---- reads ------------------------------------------------------------------
+    @app.get("/demo/catalog", tags=["Demo"], summary="Read-only slice of the starter catalogue, no account needed", responses=ex(200, {"read_only": True, "count": 3, "products": [PRODUCT]}))
+    def demo_catalog(limit: int = 8):
+        """A public, read-only slice for anyone evaluating the project.
+
+        It reads the starter catalogue into a throwaway in-memory store: no account, no session,
+        no write to anyone's books, and nothing that could leak one shop's data to another."""
+        n = max(1, min(int(limit), 24))
+        scratch = Store()
+        load_starter_catalog(scratch)
+        rows = scratch.catalog()[:n]
+        return {"read_only": True, "source": "starter catalogue", "count": len(rows), "products": rows}
+
     @app.get("/api/products", tags=["Catalog"], summary="List products with current stock", responses=ex(200, [PRODUCT]))
     def products(sh=Depends(shop_of)):
         with LOCK:
@@ -615,8 +627,19 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
     from ops import kit_fastapi as kit  # noqa: E402
 
     def _storage_ready():
-        """A shop is a file, so the app needs one writable directory. On a serverless host that is
-        the temp directory, not the deployment bundle, so the probe checks where shops actually go."""
+        """Ask the database, not the filesystem.
+
+        This used to write a probe file into the app's data directory and call that a db check.
+        It reported ok in 0.3 ms through a deployment that could not sign a user in, because a
+        writable temp file says nothing about the database. When a database is configured the
+        check is a real query and its round-trip time; with none it is the file probe, labelled."""
+        if state.url:
+            con = state.accounts._con()
+            try:
+                con.execute("SELECT 1").fetchone()
+            finally:
+                con.close()
+            return
         target = Path(state.dir)
         try:
             target.mkdir(parents=True, exist_ok=True)
