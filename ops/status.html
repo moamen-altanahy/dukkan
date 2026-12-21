@@ -254,7 +254,17 @@
      media.caseStudy ? { label: 'case study', href: media.caseStudy } : { label: 'case study', href: docs.caseStudy }],
     media.video ? 'done' : 'pending'));
 
-  $('sections').innerHTML = out.join('');
+  // Limits: what this deployment does not do, what the free tier constrains, what is unproven,
+  // and which figures came from an earlier run. Written per app in status-sections.json.
+  const limits = Array.isArray(cfg.limits) ? cfg.limits : [];
+  const limitsBlock = `<div class="sec" id="limits">
+      <h2>Limits of this deployment</h2>
+      ${limits.length
+        ? '<ul style="margin:8px 0 0;padding-left:18px">' + limits.map((l) => `<li>${esc(l)}</li>`).join('') + '</ul>'
+        : '<div class="detail">No limits declared for this deployment yet. That is itself a gap, not a clean bill.</div>'}
+    </div>`;
+
+  $('sections').innerHTML = out.join('') + limitsBlock;
   // The placeholder goes away only once there are real sections behind it.
   boot(null);
 
