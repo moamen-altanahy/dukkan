@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, salt TEXT, pw_hash 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, username TEXT,
                                   action TEXT, detail TEXT, ip TEXT, request_id TEXT);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, username TEXT, role TEXT,
+                                    expires_at REAL);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(username);
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);
 CREATE INDEX IF NOT EXISTS idx_audit_user ON audit(username);
 """
@@ -209,7 +212,7 @@ class Auth:
                 raise AuthError("wrong username or password")
             self.fails.pop(username, None)
             token = secrets.token_urlsafe(32)
-            self.sessions[token] = (username, row[2], time.time() + SESSION_TTL)
+            self._save_session(token, username, row[2], time.time() + SESSION_TTL)
         return token, row[2]
 
     def login_check(self, username: str, password: str) -> bool:
@@ -220,26 +223,54 @@ class Auth:
             con.close()
         return bool(row) and hmac.compare_digest(_hash(password or "", bytes.fromhex(row[0])), row[1])
 
+    def _save_session(self, token: str, username: str, role: str, expires_at: float):
+        con = self._con()
+        try:
+            with con:
+                con.execute("DELETE FROM sessions WHERE expires_at<?", (time.time(),))
+                con.execute("INSERT INTO sessions VALUES (?,?,?,?)", (token, username, role, expires_at))
+        finally:
+            con.close()
+
     def session(self, token: str | None):
+        """A session lives in the database, not in this process.
+
+        A serverless host runs several instances and recycles them; a session kept in memory
+        works only on the instance that minted it, so the next request answers "login required"
+        to a user who just signed in. The row is the session."""
         if not token:
             return None
-        with self.lock:
-            s = self.sessions.get(token)
-            if not s:
+        con = self._con()
+        try:
+            row = con.execute("SELECT username, role, expires_at FROM sessions WHERE token=?",
+                              (token,)).fetchone()
+            if not row:
                 return None
-            if s[2] < time.time():
-                self.sessions.pop(token, None)
+            if row[2] < time.time():
+                with con:
+                    con.execute("DELETE FROM sessions WHERE token=?", (token,))
                 return None
-            return {"username": s[0], "role": s[1]}
+            return {"username": row[0], "role": row[1]}
+        finally:
+            con.close()
 
     def logout(self, token: str | None):
-        with self.lock:
-            self.sessions.pop(token or "", None)
+        if not token:
+            return
+        con = self._con()
+        try:
+            with con:
+                con.execute("DELETE FROM sessions WHERE token=?", (token,))
+        finally:
+            con.close()
 
     def drop_sessions(self, username: str):
-        with self.lock:
-            for t in [t for t, s in self.sessions.items() if s[0] == username]:
-                self.sessions.pop(t, None)
+        con = self._con()
+        try:
+            with con:
+                con.execute("DELETE FROM sessions WHERE username=?", (username,))
+        finally:
+            con.close()
 
     # -- settings / audit ----------------------------------------------------
     def get_setting(self, key: str, default: str | None = None):
