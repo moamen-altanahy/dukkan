@@ -404,8 +404,15 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
     def login(c: Creds, request: Request, response: Response):
         token, role = state.accounts.login(c.username, c.password)
         name = c.username.strip().lower()
-        with LOCK:
-            state.shop(name).meta.log(name, "login")
+        # Signing in must not depend on the shop's own storage being healthy. An account whose
+        # shop was written by an older build can fail to load; that is worth a warning, not a 500
+        # on the sign-in of a user whose password was just accepted.
+        try:
+            with LOCK:
+                state.shop(name).meta.log(name, "login")
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"ts": datetime.utcnow().isoformat() + "Z", "level": "warn",
+                              "msg": "login_audit_failed", "user": name, "error": str(exc)[:200]}), flush=True)
         cookie(response, request, token, 28800)
         return {"username": name, "role": role}
 
