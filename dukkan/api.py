@@ -35,6 +35,9 @@ from .store import Store, StoreError, parse_rate, DEFAULT_TAX_RATE
 STATIC = Path(__file__).parent / "static"
 COOKIE = "dukkan_session"
 MAX_USERS = int(os.environ.get("DUKKAN_MAX_USERS", "500"))
+# The account the portfolio publishes. Kept in one place so the guard and the seed agree.
+DEMO_USERNAME = os.environ.get("DUKKAN_DEMO_USER", "guest")
+DEMO_PASSWORD = os.environ.get("DUKKAN_DEMO_PASSWORD", "Guest-2026-Dukkan")
 MAX_RESTORE = 20_000_000
 MAX_INVOICE_PAGE = 200
 LOCK = threading.RLock()
@@ -346,7 +349,14 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
         resp.set_cookie(COOKIE, token, max_age=max_age, httponly=True, samesite="strict", secure=https, path="/")
 
-    def shop_of(u: dict = Depends(user)) -> tuple[Shop, str]:
+    def shop_of(u: dict = Depends(user), request: Request = None) -> tuple[Shop, str]:
+        # The published demo account is a window, not a workshop. His portfolio may print its
+        # credentials, so anyone can sign in as it: a visitor who can post invoices is not seeing a
+        # demo, they are changing it for the next person. Reads stay open; writes refuse, readable.
+        if request is not None and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            if str(u["username"]).lower() == DEMO_USERNAME:
+                raise HTTPException(403, "the demo account is read-only: sign up for your own shop "
+                                         "to add products, sales or stock")
         return state.shop(u["username"]), u["username"]
 
     # ---- pages / health -------------------------------------------------------
@@ -359,6 +369,24 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         return {"status": "ok", "version": 5}
 
     # ---- accounts -------------------------------------------------------------
+    @app.post("/demo/reset", tags=["Demo"], summary="Rebuild the demo shop from its starter catalog",
+              responses=ex(200, {"reset": True, "account": "guest", "products": 11,
+                                 "note": "the demo shop was rebuilt from its starter catalog"}))
+    def demo_reset():
+        """Rebuild the demo shop from its starter catalog. Only that shop is touched."""
+        try:
+            shop = state.shop(DEMO_USERNAME)
+        except Exception:
+            raise HTTPException(404, "no demo shop on this instance")
+        with LOCK:
+            shop.store = Store()
+            load_starter_catalog(shop.store)
+            shop.save()
+            shop.meta.log(DEMO_USERNAME, "reset", "demo shop rebuilt from the starter catalog")
+        catalog = shop.store.catalog()
+        return {"reset": True, "account": DEMO_USERNAME, "products": len(catalog),
+                "note": "the demo shop was rebuilt from its starter catalog"}
+
     @app.post("/api/signup", status_code=201, tags=["Accounts"], summary="Create an account and its own empty shop", responses=ex(201, {"username": "my_shop", "role": "owner"}, "Account created and signed in (session cookie set)."))
     def signup(c: Creds, request: Request, response: Response):
         with LOCK:
