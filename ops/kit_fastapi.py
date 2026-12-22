@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import deque
 import re
 import secrets
 import time
@@ -31,6 +32,10 @@ from pathlib import Path
 
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+
+def _iso_now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
 
 STARTED_AT = time.time()
 _DEFAULT_STATUS = Path(__file__).resolve().parent.parent / "status.json"
@@ -128,6 +133,16 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
     errors_path = Path(errors_file) if errors_file else _DEFAULT_ERRORS
     app_version = version or os.environ.get("APP_VERSION", "1.2.0")
 
+    # Latency and error counters in a bounded ring: cheap to keep, cheap to read. Per process
+    # since it started, so the answer says so rather than implying a fleet-wide figure.
+    metrics = {"startedAt": _iso_now(), "latencies": deque(maxlen=1000), "errors": 0, "requests": 0}
+
+    def _pct(values, p):
+        if not values:
+            return None
+        ordered = sorted(values)
+        return ordered[min(len(ordered) - 1, int((p / 100) * len(ordered)))]
+
     @app.middleware("http")
     async def _access_log(request, call_next):
         rid = _request_id(request)
@@ -139,6 +154,10 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
                 path=request.url.path, error=str(exc)[:300])
             raise
         ms = (time.perf_counter() - started) * 1000
+        metrics["requests"] += 1
+        if response.status_code >= 500:
+            metrics["errors"] += 1
+        metrics["latencies"].append(round(ms, 1))
         # A downstream middleware may have chosen its own id; the answer carries whichever one won.
         final_id = getattr(request.state, "request_id", None) or rid
         response.headers.setdefault("X-Request-ID", final_id)
@@ -154,6 +173,20 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
             return {"ok": True, "ms": round((time.perf_counter() - t) * 1000, 1)}
         except Exception as exc:  # noqa: BLE001 - reporting the failure is the point
             return {"ok": False, "error": str(exc)[:200], "ms": round((time.perf_counter() - t) * 1000, 1)}
+
+    @app.get("/api/metrics", include_in_schema=False)
+    def api_metrics():
+        # Same shape on every project: what this process served, and how slow it was.
+        return JSONResponse({
+            "process": {"startedAt": metrics["startedAt"],
+                        "uptimeSeconds": round(time.time() - STARTED_AT)},
+            "requests": metrics["requests"],
+            "errors5xx": metrics["errors"],
+            "latencyMs": {"p50": _pct(metrics["latencies"], 50), "p95": _pct(metrics["latencies"], 95),
+                          "p99": _pct(metrics["latencies"], 99), "sample": len(metrics["latencies"])},
+            "note": "per process since it started, not a fleet-wide figure: a serverless host runs "
+                    "several instances and recycles them",
+        }, headers={"Cache-Control": "no-store"})
 
     def health_report():
         """The dependency check, as a body and a status code.

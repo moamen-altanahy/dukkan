@@ -56,6 +56,16 @@ class OpsSurface(unittest.TestCase):
             self.assertEqual(body["status"], "degraded")
             self.assertFalse(body["checks"]["db"]["ok"])
             self.assertIn("connection refused", body["checks"]["db"]["error"])
+    def test_api_metrics_reports_latency_percentiles(self):
+        self.client.get("/health")
+        r = self.client.get("/api/metrics")
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertGreaterEqual(body["requests"], 1)
+        self.assertIsInstance(body["errors5xx"], int)
+        self.assertIsNotNone(body["latencyMs"]["p50"])
+        self.assertGreaterEqual(body["latencyMs"]["p95"], body["latencyMs"]["p50"])
+        self.assertIn("per process", body["note"])
 
     def test_status_json_is_served(self):
         r = self.client.get("/status.json")
