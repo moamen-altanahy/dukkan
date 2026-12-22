@@ -62,5 +62,29 @@ const status = {
     whatsNew,
 };
 
+
+// Staging is a second deployment of this same code with its own database. Publish the URL and the
+// health result read at report time, so "staging live" is a fact a stranger can check in this file
+// instead of a sentence on a page.
+const sections = readJson(arg('sections', 'status-sections.json')) || {};
+const stagingCfg = sections.staging || {};
+const stagingUrl = stagingCfg.url || null;
+const staging = { url: stagingUrl, checkedAt: new Date().toISOString(), ok: false };
+if (stagingUrl) {
+    try {
+        const r = await fetch(String(stagingUrl).replace(/\/$/, '') + '/health',
+                              { signal: AbortSignal.timeout(8000) });
+        const body = await r.json().catch(() => ({}));
+        staging.ok = r.ok;
+        staging.httpStatus = r.status;
+        staging.commit = body.commit || null;
+        staging.database = body.checks && body.checks.db ? (body.checks.db.engine || body.checks.db.ok) : null;
+    } catch (e) {
+        staging.error = String(e).slice(0, 120);
+    }
+}
+staging.reason = stagingCfg.reason || null;
+status.staging = staging;
+
 writeFileSync(out, JSON.stringify(status, null, 2) + '\n');
 console.log(`status written to ${out}: ${status.tests.total} tests, coverage lines ${status.coverage.lines}%`);
