@@ -155,8 +155,12 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         except Exception as exc:  # noqa: BLE001 - reporting the failure is the point
             return {"ok": False, "error": str(exc)[:200], "ms": round((time.perf_counter() - t) * 1000, 1)}
 
-    @app.get("/health", include_in_schema=False)
-    def health():
+    def health_report():
+        """The dependency check, as a body and a status code.
+
+        It lives here rather than inside the route so every path that offers a health answer -
+        /health, and an app's own /api/health - reports the same measured state. Two health
+        paths that can disagree are worse than one: the quiet one becomes the one people read."""
         checks = {}
         for name, fn in (("db", db_check), ("cache", cache_check)):
             if fn is not None:
@@ -175,7 +179,14 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
             "uptimeSeconds": round(time.time() - STARTED_AT),
             "checks": checks,
         }
-        return JSONResponse(body, status_code=200 if ok else 503)
+        return body, (200 if ok else 503)
+
+    @app.get("/health", include_in_schema=False)
+    def health():
+        body, code = health_report()
+        return JSONResponse(body, status_code=code)
+
+    app.state.health_report = health_report
 
     # ---- guided demo: the same limiter and the same permission guard, on read-only routes ----
     _demo_budget = int(os.environ.get("DEMO_LIMIT_BUDGET", "5"))

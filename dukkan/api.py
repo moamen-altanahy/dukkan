@@ -245,7 +245,9 @@ class PwChange(BaseModel):
 
 
 
-def make_app(data_dir: str | Path | None = None) -> FastAPI:
+def make_app(data_dir: str | Path | None = None, db_check=None) -> FastAPI:
+    """The app. db_check overrides the storage probe, so a test can build the state a failing
+    dependency produces instead of hoping for one."""
     state = App(data_dir or os.environ.get("DUKKAN_DATA", "data"), os.environ.get("DATABASE_URL"))
     app = FastAPI(title="Dukkan API", version="5.0",
                   description="Small-store management: invoices, stock, returns and a double-entry ledger. Every account has its own shop. Sign in with POST /api/signup or /api/login (session cookie). Every POST needs the header X-Dukkan: 1. Write endpoints are rate limited (429 with Retry-After). Errors are always JSON: {\"error\": \"...\"}.", docs_url="/docs", redoc_url=None, openapi_url="/openapi.json")
@@ -364,9 +366,23 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
     def index():
         return FileResponse(STATIC / "index.html", media_type="text/html; charset=utf-8")
 
-    @app.get("/api/health", tags=["Accounts"], summary="Health check", responses=ex(200, {"status": "ok", "version": 5}))
+    @app.get("/api/health", tags=["Accounts"],
+              summary="Health check, the same dependency check as /health",
+              responses={**ex(200, {"status": "ok", "app": "Dukkan", "version": 5, "commit": "6dde36e",
+                                    "uptimeSeconds": 12, "checks": {"db": {"ok": True, "ms": 4.1}}}),
+                         503: {"description": "a check failed; the body names which and why",
+                               "content": {"application/json": {"example": {
+                                   "status": "degraded", "app": "Dukkan", "version": 5,
+                                   "checks": {"db": {"ok": False, "error": "database did not answer on 2 attempts: connection refused", "ms": 10002.0}}}}}}})
     def health():
-        return {"status": "ok", "version": 5}
+        """The documented health path, reporting the real state.
+
+        This used to answer {"status": "ok", "version": 5} without asking anything, so a monitor
+        pointed here - as the runbook told people to point one - could not see a database outage
+        that /health was reporting. It now returns the same measured body as /health, with the
+        API version kept for the callers that read it."""
+        body, code = app.state.health_report()
+        return JSONResponse({**body, "version": 5}, status_code=code)
 
     # ---- accounts -------------------------------------------------------------
     @app.post("/demo/reset", tags=["Demo"], summary="Rebuild the demo shop from its starter catalog",
@@ -669,12 +685,24 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         writable temp file says nothing about the database. When a database is configured the
         check is a real query and its round-trip time; with none it is the file probe, labelled."""
         if state.url:
-            con = state.accounts._con()
-            try:
-                con.execute("SELECT 1").fetchone()
-            finally:
-                con.close()
-            return
+            # One retry, and the attempts are named in the failure. A pooled connection to a
+            # database that scales to zero can miss on the first try after the compute wakes,
+            # which is a real blip, not a healthy service: the check still fails when both
+            # attempts fail, and the body says it took two.
+            last = None
+            for attempt in (1, 2):
+                try:
+                    con = state.accounts._con()
+                    try:
+                        con.execute("SELECT 1").fetchone()
+                    finally:
+                        con.close()
+                    return
+                except Exception as exc:  # noqa: BLE001 - the second attempt decides
+                    last = exc
+                    if attempt == 1:
+                        time.sleep(0.4)
+            raise RuntimeError(f"database did not answer on 2 attempts: {str(last)[:160]}")
         target = Path(state.dir)
         try:
             target.mkdir(parents=True, exist_ok=True)
@@ -690,7 +718,7 @@ def make_app(data_dir: str | Path | None = None) -> FastAPI:
         probe.unlink()
         scratch.rmdir()
 
-    kit.install(app, app_name="Dukkan", db_check=_storage_ready,
+    kit.install(app, app_name="Dukkan", db_check=db_check or _storage_ready,
                 demo_txn=lambda: rollback_probe(state.accounts))
     return app
 

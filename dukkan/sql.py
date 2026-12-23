@@ -70,7 +70,7 @@ class Db:
                     con.commit()
 
                 pool = ConnectionPool(self.dsn, min_size=0, max_size=8, timeout=20,
-                                      kwargs={"autocommit": False}, configure=configure, open=True)
+                                      kwargs={"autocommit": False, "connect_timeout": 4}, configure=configure, open=True)
                 _POOLS[key] = pool
         return pool
 

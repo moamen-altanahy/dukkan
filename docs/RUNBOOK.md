@@ -7,8 +7,9 @@ curl -s https://dukkan-tan.vercel.app/api/health | jq .
 curl -s https://dukkan-tan.vercel.app/api/reports/trial-balance | jq '.balanced'
 ```
 
-`/api/health` checks the database; the trial balance endpoint reports whether debits equal credits, the single best sign that the
-books are intact.
+`/api/health` and `/health` run the same check and answer the same body: a real query against the database, 200 when it answers
+and 503 with the reason when it does not. The trial balance endpoint reports whether debits equal credits, the single best sign that
+the books are intact.
 
 ## 2. Run it locally
 

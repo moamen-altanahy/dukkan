@@ -32,7 +32,9 @@ jobs:
           problems=""
           code=$(curl -sS --max-time 25 -o /tmp/health.json -w '%{http_code}' "$BASE_URL/health" 2>/dev/null || echo 000)
           if [ "$code" != "200" ]; then
-            problems="${problems}- GET /health answered $code"$'\n'
+            # The body carries which check failed and why. Without it the issue says only
+            # "answered 503" and whoever picks it up has to guess.
+            problems="${problems}- GET /health answered $code: $(head -c 400 /tmp/health.json 2>/dev/null)"$'\n'
           elif ! grep -q '"status":"ok"' /tmp/health.json; then
             problems="${problems}- /health is not ok: $(head -c 300 /tmp/health.json)"$'\n'
           fi

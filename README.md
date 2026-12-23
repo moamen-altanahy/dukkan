@@ -92,7 +92,7 @@ Conventions:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | Liveness and version |
+| GET | `/api/health` | Health: the same database check as `/health`, plus the API version |
 | POST | `/api/signup` · `/api/login` · `/api/logout` | Account session |
 | GET | `/api/me` | Current user |
 | POST | `/api/password` | Change password |

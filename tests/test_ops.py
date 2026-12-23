@@ -26,6 +26,37 @@ class OpsSurface(unittest.TestCase):
         r = self.client.get("/health", headers={"x-request-id": "dk-ops-1234"})
         self.assertEqual(r.headers["x-request-id"], "dk-ops-1234")
 
+    def test_api_health_reports_the_same_check_as_health(self):
+        """One measured state on both paths.
+
+        The documented path used to answer ok without asking anything, so a monitor watching it
+        could not see an outage /health was already reporting."""
+        full = self.client.get("/health").json()
+        api = self.client.get("/api/health")
+        self.assertEqual(api.status_code, 200)
+        body = api.json()
+        self.assertEqual(body["status"], full["status"])
+        # the same check, measured separately: compare what it found, not how long it took
+        for name, check in full["checks"].items():
+            self.assertIn(name, body["checks"])
+            self.assertEqual(body["checks"][name]["ok"], check["ok"], name)
+        self.assertEqual(body["commit"], full["commit"])
+        self.assertEqual(body["version"], 5)  # the API version the callers read, kept
+
+    def test_both_health_paths_go_503_when_the_check_fails(self):
+        """A check that fails must be visible on both paths, with the reason in the body."""
+        def broken():
+            raise RuntimeError("database did not answer on 2 attempts: connection refused")
+
+        client = TestClient(make_app(tempfile.mkdtemp(), db_check=broken))
+        for path in ("/health", "/api/health"):
+            r = client.get(path)
+            self.assertEqual(r.status_code, 503, path)
+            body = r.json()
+            self.assertEqual(body["status"], "degraded")
+            self.assertFalse(body["checks"]["db"]["ok"])
+            self.assertIn("connection refused", body["checks"]["db"]["error"])
+
     def test_status_json_is_served(self):
         r = self.client.get("/status.json")
         self.assertEqual(r.status_code, 200)
