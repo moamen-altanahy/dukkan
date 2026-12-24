@@ -252,3 +252,5 @@ test, coverage and load runs and committed back, never typed by hand.
 - `POST /api/errors` — browser error reports; `GET /api/errors/summary` — the count and the last few.
 - `GET /api/metrics` — requests served, 5xx count and p50/p95/p99 latency for this process since it started (per instance, not fleet-wide).
 - `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/RUNBOOK.md`, `docs/CASE-STUDY.md`.
+- `docs/API.md`: every endpoint with its body, its answers and how it fails; the machine-readable
+  version is `/openapi.json` and the try-it page is `/docs`.
