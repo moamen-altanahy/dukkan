@@ -37,21 +37,21 @@ def junit_counts(path: str | None) -> tuple[int, int]:
     return tests - failures - skipped, failures
 
 
-def _tests_block(unit_passed, unit_failed, e2e_passed, e2e_failed):
+def _tests_block(unit_passed, unit_failed, e2e_passed, e2e_failed, browser_passed=0, browser_failed=0):
     """The three numbers have to agree before they are published.
 
     A row reading "33 passed, 3 failed, out of 33" is a contradiction, and a reader is right to
     doubt it, so an impossible triple is held back and the page says why instead.
     """
-    total = unit_passed + unit_failed + e2e_passed + e2e_failed
-    passed = unit_passed + e2e_passed
-    failed = unit_failed + e2e_failed
+    total = unit_passed + unit_failed + e2e_passed + e2e_failed + browser_passed + browser_failed
+    passed = unit_passed + e2e_passed + browser_passed
+    failed = unit_failed + e2e_failed + browser_failed
     if unit_passed < 0 or passed + failed != total or failed > total - passed:
-        return {"valid": False, "unit": unit_passed, "integration": 0, "e2e": e2e_passed,
+        return {"valid": False, "unit": unit_passed, "integration": 0, "e2e": e2e_passed, "browser": browser_passed,
                 "total": None, "passed": None, "failed": None,
                 "reason": (f"the runner's own counts disagree: {passed} passed plus {failed} failed "
                            f"against a total of {total}, so this row is held back rather than published")}
-    return {"valid": True, "unit": unit_passed, "integration": 0, "e2e": e2e_passed,
+    return {"valid": True, "unit": unit_passed, "integration": 0, "e2e": e2e_passed, "browser": browser_passed,
             "total": total, "passed": passed, "failed": failed}
 
 
@@ -80,6 +80,7 @@ def main() -> None:
     parser.add_argument("--load", default="load-results.json")
     parser.add_argument("--audit", default="audit.json")
     parser.add_argument("--e2e", default="e2e.log")
+    parser.add_argument("--browser", default="browser.log")
     parser.add_argument("--whats-new", default="docs/whats-new.json")
     parser.add_argument("--out", default="status.json")
     args = parser.parse_args()
@@ -94,6 +95,19 @@ def main() -> None:
         match = re.search(r"RESULT:\s*(\d+)\s*passed,\s*(\d+)\s*failed", Path(args.e2e).read_text())
         if match:
             e2e_passed, e2e_failed = int(match.group(1)), int(match.group(2))
+
+    # The browser suite prints pytest's own summary: "5 passed in 2s" (or "4 passed, 1 failed").
+    browser_passed = browser_failed = 0
+    if Path(args.browser).exists():
+        import re as _re_browser
+
+        text = Path(args.browser).read_text()
+        match = _re_browser.search(r"(\d+) passed", text)
+        if match:
+            browser_passed = int(match.group(1))
+        failed_match = _re_browser.search(r"(\d+) failed", text)
+        if failed_match:
+            browser_failed = int(failed_match.group(1))
 
     load = read_json(args.load)
     audit = read_json(args.audit)
@@ -112,7 +126,7 @@ def main() -> None:
             else None
         ),
         "audit": summarize_audit(audit),
-        "tests": _tests_block(passed, failed, e2e_passed, e2e_failed),
+        "tests": _tests_block(passed, failed, e2e_passed, e2e_failed, browser_passed, browser_failed),
         "coverage": {
             "statements": coverage.get("percent_covered", 0),
             "branches": coverage.get("percent_covered", 0),

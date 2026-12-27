@@ -89,6 +89,7 @@ jobs:
             --junit junit.xml \
             --load load-results.json \
             --e2e e2e.log \
+            --browser browser.log \
             --audit audit.json \
             --out status.json
 
