@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دكان - إدارة محل</title>
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
 <style>
   :root { --accent:#0f766e; --bg:#f8fafc; --card:#fff; --line:#e2e8f0; }
   * { box-sizing:border-box; }
@@ -445,7 +446,17 @@ var style = document.createElement('style'); style.textContent = css;
 var btn = document.createElement('button');
 btn.className='pill'; btn.type='button';
 btn.setAttribute('aria-haspopup','dialog');
-btn.innerHTML = '<span class="dot"></span>v2 &middot; '+CFG.tests+' tests &middot; what changed';
+function chipText(n){ return '<span class="dot"></span>v2 &middot; '+n+' tests &middot; what changed'; }
+btn.innerHTML = chipText(CFG.tests);
+// The count comes from this app's own status.json, which CI writes from the run that just passed, so the
+// chip cannot drift away from the real number. The constant is only what shows before the file answers.
+fetch('/status.json', {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+  var t = d && (d.tests || (d.ci && d.ci.tests));
+  if (!t || !t.total) return;
+  btn.innerHTML = chipText(t.total);
+  var sub = String(CFG.sub || '').replace(/\d+ automated tests/, t.total + ' automated tests');
+  if (sub !== CFG.sub) { CFG.sub = sub; var el = panel.querySelector('.sub'); if (el) el.textContent = sub; }
+}).catch(function(){});
 var wrap = document.createElement('div'); wrap.className='wrap';
 var panel = document.createElement('div'); panel.className='panel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
 var axes = CFG.axes.map(function(a){ return '<div class="axis"><b>'+a.title+'</b><ul>'+a.points.map(function(p){return '<li>'+p+'</li>';}).join('')+'</ul></div>'; }).join('');

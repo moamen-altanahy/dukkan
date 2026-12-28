@@ -366,6 +366,11 @@ def make_app(data_dir: str | Path | None = None, db_check=None) -> FastAPI:
     def index():
         return FileResponse(STATIC / "index.html", media_type="text/html; charset=utf-8")
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        # Browsers ask for this on every visit; without the route the page logged a 404 each time.
+        return FileResponse(STATIC / "favicon.ico", media_type="image/x-icon")
+
     @app.get("/api/health", tags=["Accounts"],
               summary="Health check, the same dependency check as /health",
               responses={**ex(200, {"status": "ok", "app": "Dukkan", "version": 5, "commit": "6dde36e",
