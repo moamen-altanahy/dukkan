@@ -81,7 +81,8 @@
     "cache": "cache headers on the catalogue read"
   },
   "media": {
-    "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md"
+    "caseStudy": "https://github.com/moamen-altanahy/dukkan/blob/main/docs/CASE-STUDY.md",
+    "video": "/demo/video"
   },
   "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/dukkan/main/status.json",
   "limits": [
