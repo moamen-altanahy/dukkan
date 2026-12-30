@@ -25,6 +25,16 @@ notebooks, and at the end of the month nobody can say what the shop actually ear
 
 ![Shop](docs/screenshots/02-shop-empty-catalog.png)
 
+## Odoo integration
+
+A sale rung up in the shop is pushed to a running Odoo 18 instance as a confirmed sale order
+(customer, product by SKU, order lines), the delivery moves Odoo's stock, and Odoo's on-hand
+quantity is read back into the catalog. Pushing the same sale twice creates one order.
+
+Recorded run: [`docs/odoo-sync (3).mp4`](<docs/odoo-sync (3).mp4>) - a real run against a local Odoo 18 with
+the Egyptian chart, test data only. The `odoo` workflow proves the same code in CI against the
+official `odoo:18.0` image.
+
 ## Architecture
 
 ```
