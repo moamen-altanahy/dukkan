@@ -11,6 +11,13 @@
   body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; margin:0; background:var(--bg); color:#0f172a; }
   header { background:var(--accent); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
   header h1 { font-size:20px; margin:0; }
+  /* Phones: the title gets its own line and the tabs sit under it, instead of both in one band. */
+  @media (max-width: 560px) {
+    header { flex-wrap:wrap; gap:8px; padding:12px 14px; }
+    header h1 { flex:1 1 100%; font-size:17px; }
+    header nav { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px; }
+    nav button { margin-inline-start:0; }
+  }
   nav button { background:none; border:1px solid #ffffff88; color:#fff; padding:6px 12px; margin-inline-start:6px; border-radius:6px; cursor:pointer; font-family:inherit; }
   nav button.active { background:#fff; color:var(--accent); }
   main { max-width:960px; margin:20px auto; padding:0 16px; }
