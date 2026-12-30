@@ -108,7 +108,7 @@ def push_sale(client, store, invoice) -> dict:
             "product_id": product_id,
             "product_uom_qty": line.qty,
             "price_unit": float(line.unit_price),
-            "tax_ids": [(5, 0, 0)],   # dukkan already computed the 14% VAT on the line
+            "tax_id": [(5, 0, 0)],   # Odoo 18 names it tax_id; dukkan already computed the VAT
             "name": line.name,
         }))
 
