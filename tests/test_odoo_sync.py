@@ -73,8 +73,10 @@ def test_odoo_on_hand_comes_back_into_the_catalog(shop):
     mirror.add_product("ODTST1", "Odoo test water", "12", "7", stock=0)
     pull_stock(client, mirror)
 
-    # what Odoo holds is what the shop holds, read back through the catalog
-    assert mirror.products["ODTST1"].stock == shop.products["ODTST1"].stock
+    # the pull reads Odoo's own figure into the catalog. An absolute number would depend on how
+    # many of the other tests sold first, since they all share one Odoo instance.
+    assert mirror.products["ODTST1"].stock == int(round(on_hand(client, "ODTST1")))
+    assert mirror.products["ODTST1"].stock > 0
 
 
 def test_without_credentials_it_refuses_instead_of_pretending(monkeypatch):
