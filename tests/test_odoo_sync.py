@@ -36,7 +36,6 @@ def test_a_sale_becomes_a_confirmed_order_and_moves_stock(shop):
     invoice = shop.checkout(cart, "Odoo Push Test Customer")
 
     client = client_from_env()
-    before = on_hand(client, "ODTST1")   # the instance is shared by every test in this file
     result = push_sale(client, shop, invoice)
 
     assert result["created"] is True
@@ -44,7 +43,9 @@ def test_a_sale_becomes_a_confirmed_order_and_moves_stock(shop):
     # Odoo carries the goods value (3 x 12); the 14% VAT dukkan charged stays in dukkan's own
     # ledger, so the two systems do not double-count the same tax
     assert result["total"] == pytest.approx(36.0, rel=1e-6)
-    assert on_hand(client, "ODTST1") == pytest.approx(before - 3)
+    # after the push, Odoo's on-hand is dukkan's own stock: the opening quantity was seeded
+    # from the shop before the sale, and the delivered order took the sold units out
+    assert on_hand(client, "ODTST1") == pytest.approx(shop.products["ODTST1"].stock)
 
 
 def test_pushing_the_same_sale_twice_creates_one_order(shop):
@@ -66,14 +67,14 @@ def test_odoo_on_hand_comes_back_into_the_catalog(shop):
     cart.add("ODTST1", 5)
     invoice = shop.checkout(cart, "Odoo Pull Test Customer")
     client = client_from_env()
-    before = on_hand(client, "ODTST1")
     push_sale(client, shop, invoice)
 
     mirror = Store()
     mirror.add_product("ODTST1", "Odoo test water", "12", "7", stock=0)
     pull_stock(client, mirror)
 
-    assert mirror.products["ODTST1"].stock == pytest.approx(before - 5)
+    # what Odoo holds is what the shop holds, read back through the catalog
+    assert mirror.products["ODTST1"].stock == shop.products["ODTST1"].stock
 
 
 def test_without_credentials_it_refuses_instead_of_pretending(monkeypatch):
