@@ -40,6 +40,7 @@ jobs:
       - name: Start a real Odoo 18 on the Postgres service
         run: |
           docker run -d --name odoo --network host \
+            -e HOST=127.0.0.1 -e USER=odoo -e PASSWORD=odoo \
             odoo:18.0 odoo -d odoo \
               --db_host=127.0.0.1 --db_port=5432 --db_user=odoo --db_password=odoo \
               -i base,account,sale,stock --without-demo=all --log-level=warn
