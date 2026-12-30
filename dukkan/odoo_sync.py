@@ -9,6 +9,7 @@ and the tests that exercise them run against the official odoo:18 image in CI.
 """
 from __future__ import annotations
 
+import hashlib
 from datetime import date
 
 from .odoo_client import OdooClient, OdooConfig, OdooError
@@ -89,9 +90,24 @@ def on_hand(client, sku: str) -> float:
     return float(sum(q["quantity"] for q in quants))
 
 
+def order_ref(invoice) -> str:
+    """A reference that identifies the invoice by its content, not by a per-shop counter.
+
+    dukkan numbers invoices from 1 in every shop, so "dukkan:{id}" collided across shops and
+    a second shop's first sale was silently treated as already pushed.
+    """
+    raw = "|".join([
+        invoice.date.isoformat(),
+        invoice.customer,
+        str(invoice.total),
+        ";".join(f"{l.sku}x{l.qty}@{l.unit_price}" for l in invoice.lines),
+    ])
+    return "dukkan:" + hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+
 def push_sale(client, store, invoice) -> dict:
     """Push one dukkan invoice into Odoo: partner, products, confirmed order, stock moved."""
-    ref = f"dukkan:{invoice.id}"
+    ref = order_ref(invoice)
     existing = client.search_read("sale.order", [("client_order_ref", "=", ref)],
                                   ["name", "state"], limit=1)
     if existing:
