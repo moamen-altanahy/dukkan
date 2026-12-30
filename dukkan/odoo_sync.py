@@ -139,6 +139,12 @@ def push_sale(client, store, invoice) -> dict:
     order = client.read("sale.order", [order_id], ["name", "state", "amount_total"])[0]
     pickings = client.search("stock.picking", [("origin", "=", order["name"]), ("state", "!=", "done")])
     if pickings:
+        # reserve what is on hand, then record the picked quantities: Odoo refuses to validate a
+        # transfer whose moves carry no quantity, which is what happens on a fresh product
+        client.execute("stock.picking", "action_assign", [pickings])
+        moves = client.search("stock.move", [("picking_id", "in", pickings)])
+        for move in client.read("stock.move", moves, ["product_uom_qty"]):
+            client.write("stock.move", [move["id"]], {"quantity": move["product_uom_qty"]})
         client.execute("stock.picking", "button_validate", [pickings])
     return {"order": order["name"], "created": True, "state": order["state"],
             "total": order["amount_total"], "delivered": bool(pickings)}
