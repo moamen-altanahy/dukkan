@@ -179,6 +179,17 @@ class Auth:
         if not active:
             self.drop_sessions(username)
 
+    def delete_user(self, username: str) -> None:
+        """Remove an account and its sessions. Used by the visitor shops, which are disposable."""
+        username = (username or "").strip().lower()
+        con = self._con()
+        try:
+            with con:
+                con.execute("DELETE FROM sessions WHERE username=?", (username,))
+                con.execute("DELETE FROM users WHERE username=?", (username,))
+        finally:
+            con.close()
+
     def list_users(self) -> list:
         con = self._con()
         try:

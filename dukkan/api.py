@@ -17,12 +17,13 @@ from decimal import Decimal
 from pathlib import Path
 
 import time
+import secrets
 from collections import defaultdict, deque
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from . import analytics, auth as auth_mod, backup, db
@@ -390,6 +391,123 @@ def make_app(data_dir: str | Path | None = None, db_check=None) -> FastAPI:
         return JSONResponse({**body, "version": 5}, status_code=code)
 
     # ---- accounts -------------------------------------------------------------
+    # ---- a visitor's own shop ------------------------------------------------
+    # The demo account is shared, so one visitor's selling sits in the next visitor's way. A
+    # visitor shop is a real account with its own shop and its own starter catalog, created for
+    # one visit: the creation time is encoded in the username so expiry needs no extra table,
+    # and Exit deletes the account and its shop.
+    DEMO_PREFIX = "demo_"
+    DEMO_TTL_HOURS = 2
+    DEMO_MAX_INVOICES = 12
+    _B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+    def _b36(n: int) -> str:
+        out = ""
+        while n:
+            n, r = divmod(n, 36)
+            out = _B36[r] + out
+        return out or "0"
+
+    def _demo_started(username: str) -> float:
+        """The creation time carried in the name: demo_<epoch in base36>_<random>."""
+        try:
+            return int(username.split("_")[1], 36)
+        except (IndexError, ValueError):
+            return 0.0
+
+    def _is_visitor(username: str | None) -> bool:
+        return bool(username) and username.startswith(DEMO_PREFIX)
+
+    def _visitor_user(request: Request):
+        try:
+            return user(request)
+        except HTTPException:
+            return None
+
+    def _drop_shop(username: str) -> None:
+        with LOCK:
+            state.shops.pop(username, None)
+        if not state.url:
+            path = state.dir / "shops" / f"{username}.db"
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+
+    def _visitor_sweep() -> int:
+        removed = 0
+        cutoff = time.time() - DEMO_TTL_HOURS * 3600
+        try:
+            names = [u["username"] for u in state.accounts.list_users() if _is_visitor(u["username"])]
+        except Exception:
+            return 0
+        for name in names:
+            if _demo_started(name) and _demo_started(name) < cutoff:
+                try:
+                    state.accounts.delete_user(name)
+                    _drop_shop(name)
+                    removed += 1
+                except Exception:
+                    continue
+        return removed
+
+    def _seed_visitor_shop(shop) -> None:
+        """The starter catalog plus a few sales, so every screen has something real to show."""
+        load_starter_catalog(shop.store)
+        catalog = shop.store.catalog()
+        for n, (qty, customer) in enumerate(((2, "عميل نقدي"), (1, "عميل نقدي"), (3, "عميل جملة"))):
+            try:
+                sku = catalog[n % len(catalog)]["sku"]
+                cart = shop.store.new_cart()
+                cart.add(sku, qty)
+                shop.store.checkout(cart, customer=customer)
+            except Exception:
+                break
+        shop.save()
+
+    @app.get("/demo", include_in_schema=False)
+    def visitor_start(request: Request, response: Response):
+        """One click from the portfolio: a shop of the visitor's own, with the catalog and a few sales."""
+        _visitor_sweep()
+        username = DEMO_PREFIX + _b36(int(time.time())) + "_" + uuid.uuid4().hex[:6]
+        password = secrets.token_urlsafe(18)
+        with LOCK:
+            state.accounts.create_user(username, password, "owner")
+            shop = state.shop(username)
+            _seed_visitor_shop(shop)
+            token, role = state.accounts.login(username, password)
+        # The cookie has to go on the response that is actually returned, not the injected one.
+        redirect = RedirectResponse("/", status_code=303)
+        cookie(redirect, request, token, DEMO_TTL_HOURS * 3600)
+        return redirect
+
+    @app.post("/demo/restart", include_in_schema=False)
+    def visitor_restart(request: Request):
+        u = _visitor_user(request)
+        if not u or not _is_visitor(u["username"]):
+            raise HTTPException(403, "not a visitor shop")
+        name = u["username"]
+        with LOCK:
+            shop = state.shop(name)
+            # Rebuild in place rather than deleting the file: the shop object other requests hold
+            # stays valid, and this is the same reset the shared demo shop already uses.
+            shop.store = Store()
+            _seed_visitor_shop(shop)
+            shop.meta.log(name, "reset", "visitor shop rebuilt from the starter catalog")
+        return RedirectResponse("/", status_code=303)
+
+    @app.get("/demo/leave", include_in_schema=False)
+    def visitor_leave(request: Request, response: Response):
+        u = _visitor_user(request)
+        if u and _is_visitor(u["username"]):
+            try:
+                state.accounts.delete_user(u["username"])
+            finally:
+                _drop_shop(u["username"])
+        redirect = RedirectResponse("/", status_code=303)
+        cookie(redirect, request, "", 0)
+        return redirect
+
     @app.post("/demo/reset", tags=["Demo"], summary="Rebuild the demo shop from its starter catalog",
               responses=ex(200, {"reset": True, "account": "guest", "products": 11,
                                  "note": "the demo shop was rebuilt from its starter catalog"}))

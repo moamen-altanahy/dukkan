@@ -243,6 +243,26 @@ document.getElementById("lg-guest").onclick = async () => {
 };
 async function start() {
   try { me = await api("/api/me"); applyRole(); } catch (e) { showLogin(); }
+  visitorBar();
+}
+
+// A visitor shop is a real shop of its own. The bar says so, and carries the two buttons that
+// keep it clean: Reset rebuilds it from the starter catalog, Exit deletes it.
+function visitorBar() {
+  if (!me || !String(me.username || "").startsWith("demo_")) return;
+  if (document.getElementById("visitorBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "visitorBar";
+  bar.innerHTML = '<span>متجر تجربة · <b>Trial shop</b> — متجر خاص بك، يتمسح بعد ساعتين. Your own shop to try, cleared after two hours.</span>'
+    + '<form method="post" action="/demo/restart" style="display:inline"><button type="submit">إعادة · Reset</button></form>'
+    + '<a href="/demo/leave">خروج · Exit</a>';
+  const css = document.createElement("style");
+  css.textContent = '#visitorBar{position:sticky;top:0;z-index:60;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 12px;background:#3b2a00;color:#ffe6a8;font-size:13px;border-bottom:1px solid #6b4d00}'
+    + '#visitorBar b{color:#fff}'
+    + '#visitorBar span{flex:1 1 100%;text-align:center;line-height:1.35;overflow-wrap:anywhere}'
+    + '#visitorBar button,#visitorBar a{font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid #8a6a12;background:#4d3a05;color:#ffe6a8;text-decoration:none;cursor:pointer}';
+  document.head.appendChild(css);
+  document.body.insertBefore(bar, document.body.firstChild);
 }
 async function loadProducts() {
   const products = await api("/api/products");
@@ -428,6 +448,7 @@ var root = host.attachShadow({mode:'open'});
 var css = ''
 +'*{box-sizing:border-box;font-family:inherit}'
 +'.pill{display:inline-flex;align-items:center;gap:6px;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:7px 12px;font:600 12px/1 "Segoe UI",Tahoma,Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18);opacity:.92}'
++'.pill{}@media(max-width:480px){.pill{display:none}}'
 +'.pill:hover,.pill:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}'
 +'.pill .dot{width:6px;height:6px;border-radius:50%;background:#5eead4}'
 +'.wrap{position:fixed;inset:0;background:rgba(10,20,25,.45);display:none}'
