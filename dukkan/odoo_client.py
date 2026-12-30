@@ -110,10 +110,15 @@ class OdooClient:
     @property
     def uid(self) -> int:
         if self._uid is None:
-            uid = self._rpc(
-                "common", "authenticate",
-                [self.config.db, self.config.login, self.config.password],
-            )
+            args = [self.config.db, self.config.login, self.config.password]
+            try:
+                # Odoo 18 wants a fourth argument (the caller's user-agent environment)
+                uid = self._rpc("common", "authenticate", args + [{}])
+            except OdooError as exc:
+                if "user_agent_env" in str(exc) or "positional argument" in str(exc):
+                    uid = self._rpc("common", "authenticate", args)  # Odoo 16 and earlier
+                else:
+                    raise
             if not uid:
                 raise OdooError("Odoo refused the credentials")
             self._uid = uid
