@@ -1,0 +1,18 @@
+id,date,description
+1,2026-12-31,Owner capital contribution
+2,2026-12-31,Purchase 40 x Rice 5kg
+3,2026-12-31,Purchase 60 x Sunflower oil 1L
+4,2026-12-31,Purchase 80 x Sugar 1kg
+5,2026-12-31,Purchase 35 x Tea 250g
+6,2026-12-31,Purchase 120 x Pasta 500g
+7,2026-12-31,Purchase 50 x Milk 1L
+8,2026-12-31,Purchase 25 x Detergent 2kg
+9,2026-12-31,Purchase 45 x Soap pack x3
+10,2026-12-31,Purchase 70 x Water 6x1.5L
+11,2026-12-31,Purchase 20 x Coffee 200g
+12,2026-12-31,Sale invoice #1 (عميل نقدي)
+13,2026-12-31,COGS invoice #1
+14,2026-12-31,Sale invoice #2 (عميل نقدي)
+15,2026-12-31,COGS invoice #2
+16,2026-12-31,Sale invoice #3 (عميل جملة)
+17,2026-12-31,COGS invoice #3

@@ -1,0 +1,30 @@
+{
+  "slug": "dukkan",
+  "title": {"en": "Dukkan: a shop's day, from the catalog to the ledger", "ar": "دكان: يوم في محل، من الكاتالوج للدفتر"},
+  "sub": {"en": "The shop the app itself creates when someone opens it: ten products in the catalog, the sales rung up, and the journal entries those sales posted. Three invoices is what this shop holds, so the page says three.", "ar": "المحل اللي التطبيق نفسه بيعمله لما حد يفتحه: عشرة منتجات في الكاتالوج، والمبيعات اللي اتسجلت، والقيد اللي المبيعات دي رحّلته. المحل ده فيه 3 فواتير بس، فالصفحة بتقول تلاتة."},
+  "fact": "invoices.csv",
+  "measure": "total",
+  "measure_label": {"en": "invoice total, EGP", "ar": "إجمالي الفاتورة، ج.م"},
+  "date_key": "date",
+  "series_by": "date",
+  "series_label": {"en": "invoice total by day", "ar": "إجمالي الفواتير باليوم"},
+  "bars": {"dim": "customer", "value": "total", "top": 8},
+  "bars_label": {"en": "invoice total by customer", "ar": "إجمالي الفواتير بالعميل"},
+  "slices": {"col": "customer", "value": "vat"},
+  "slices_label": {"en": "VAT by customer", "ar": "الضريبة بالعميل"},
+  "kpis": [
+    {"kind": "count", "of": "id", "label": {"en": "invoices", "ar": "فاتورة"}},
+    {"kind": "sum", "col": "total", "label": {"en": "invoiced, EGP", "ar": "المفوتر، ج.م"}},
+    {"kind": "sum", "col": "vat", "label": {"en": "VAT, EGP", "ar": "الضريبة، ج.م"}},
+    {"kind": "mean", "col": "total", "label": {"en": "average invoice, EGP", "ar": "متوسط الفاتورة، ج.م"}}
+  ],
+  "table": {"cols": ["date", "id", "customer", "subtotal", "total"], "sort": "total", "n": 8},
+  "labels": {
+    "date": {"en": "date", "ar": "التاريخ"},
+    "id": {"en": "invoice", "ar": "الفاتورة"},
+    "customer": {"en": "customer", "ar": "العميل"},
+    "subtotal": {"en": "before VAT", "ar": "قبل الضريبة"},
+    "total": {"en": "total, EGP", "ar": "الإجمالي، ج.م"}
+  },
+  "foot": {"en": "", "ar": ""}
+}

@@ -1,0 +1,92 @@
+{
+  "entries": {
+    "source_table": "entries",
+    "rows": 17,
+    "columns": [
+      "id",
+      "date",
+      "description"
+    ]
+  },
+  "entry_lines": {
+    "source_table": "entry_lines",
+    "rows": 37,
+    "columns": [
+      "entry_id",
+      "account",
+      "debit",
+      "credit"
+    ]
+  },
+  "invoice_lines": {
+    "source_table": "invoice_lines",
+    "rows": 3,
+    "columns": [
+      "invoice_id",
+      "sku",
+      "name",
+      "qty",
+      "unit_price",
+      "subtotal",
+      "vat",
+      "total"
+    ]
+  },
+  "invoices": {
+    "source_table": "invoices",
+    "rows": 3,
+    "columns": [
+      "id",
+      "date",
+      "customer",
+      "subtotal",
+      "vat",
+      "total"
+    ]
+  },
+  "dim_products": {
+    "source_table": "products",
+    "rows": 10,
+    "columns": [
+      "sku",
+      "name",
+      "price",
+      "cost",
+      "stock",
+      "tax_rate",
+      "name_ar"
+    ]
+  },
+  "return_lines": {
+    "source_table": "return_lines",
+    "rows": 0,
+    "columns": [
+      "return_id",
+      "sku",
+      "qty"
+    ]
+  },
+  "returns": {
+    "source_table": "returns",
+    "rows": 0,
+    "columns": [
+      "id",
+      "invoice_id",
+      "date",
+      "subtotal",
+      "vat",
+      "refund"
+    ]
+  },
+  "users": {
+    "source_table": "users",
+    "rows": 0,
+    "columns": [
+      "username",
+      "salt",
+      "pw_hash",
+      "role",
+      "active"
+    ]
+  }
+}

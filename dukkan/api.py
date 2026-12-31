@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from . import analytics, auth as auth_mod, backup, db
@@ -847,3 +847,9 @@ def make_app(data_dir: str | Path | None = None, db_check=None) -> FastAPI:
 
 
 app = make_app() if os.environ.get("DUKKAN_NO_AUTOAPP") != "1" else None
+
+if app is not None:
+    @app.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)
+    def dashboard():
+        """The dashboard built from the star export: one self-contained file, no CDN."""
+        return (Path(__file__).resolve().parent.parent / "dashboard" / "dashboard.html").read_text(encoding="utf-8")
