@@ -1,0 +1,4 @@
+invoice_id,sku,name,qty,unit_price,subtotal,vat,total
+1,COFFEE,Coffee 200g,2,160.00,320.00,44.80,364.80
+2,DETERG2,Detergent 2kg,1,145.00,145.00,20.30,165.30
+3,MILK1,Milk 1L,3,38.00,114.00,15.96,129.96
