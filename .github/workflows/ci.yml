@@ -31,6 +31,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Typecheck and build the dashboard's TypeScript
+        run: |
+          set -eo pipefail
+          cd ui
+          npm ci
+          npm run typecheck
+          npm run build
+          cd ..
+          if ! git diff --quiet -- ui/dist; then
+            echo "::error title=ui-dist::ui/dist does not match ui/src - run npm run build in ui/ and commit it"
+            git diff --stat -- ui/dist
+            exit 1
+          fi
+      - name: Regenerate the dashboard and fail if the page drifts from its sources
+        run: |
+          set -eo pipefail
+          python3 scripts/make_dashboard.py
+          if ! git diff --quiet -- dashboard/dashboard.html; then
+            echo "::error title=dashboard-drift::dashboard.html is not what the generator writes - run python3 scripts/make_dashboard.py and commit it"
+            git diff --stat -- dashboard/dashboard.html
+            exit 1
+          fi
 
       - name: Install
         run: |

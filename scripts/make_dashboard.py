@@ -296,162 +296,34 @@ HTML = r"""<!doctype html>
 </div>
 <script>
 var D = __DATA__;
-var T = {
-  en: {mark:"Dashboard", series:"Over time", slices:"Where it comes from", bars:"Biggest contributors",
-       table:"The rows behind it", lang:"العربية",
-       foot:"Every figure on this page comes from the project's own database, exported to a star schema as CSV: " +
-            D.counts.fact.toLocaleString("en") + " fact rows and " + D.counts.dims.length + " dimension tables. " +
-            "No row on this page was written by hand."},
-  ar: {mark:"لوحة تحكم", series:"على مدار الفترة", slices:"من فين بتيجي", bars:"أكبر المساهمين",
-       table:"الصفوف اللي ورا الأرقام", lang:"English",
-       foot:"كل رقم في الصفحة دي جاي من داتابيز المشروع نفسها، متصدّر كـstar schema في صورة CSV: " +
-            D.counts.fact.toLocaleString("en") + " صف في الجدول الرئيسي و" + D.counts.dims.length + " جدول أبعاد. " +
-            "مفيش صف واحد في الصفحة مكتوب بإيد."}
-};
-var lang = "en";
-try { var s = localStorage.getItem("dash_lang"); if (s === "ar" || s === "en") lang = s; } catch (e) {}
-var COLOURS = ["#43c2a8","#eccf75","#f47c2d","#369b83","#e2725b","#8fb3ff","#c9a0ff","#7fe3c8"];
-
-function ar(n){ return String(n).replace(/[0-9]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩"[+d]; }); }
-function nf(v){
-  var a = Math.abs(v), out;
-  if (a >= 1000) out = Math.round(v).toLocaleString("en");
-  else if (a >= 100) out = (Math.round(v * 100) / 100).toFixed(2);
-  else out = (Math.round(v * 100) / 100).toString();
-  return lang === "ar" ? ar(out) : out;
-}
-function cell(v){
-  var s = String(v == null ? "" : v);
-  if (/^-?[0-9]+\.[0-9]+$/.test(s)) {
-    var d = parseFloat(s).toLocaleString("en", {minimumFractionDigits:2, maximumFractionDigits:2});
-    return lang === "ar" ? ar(d) : d;
-  }
-  if (/^-?[0-9]+$/.test(s)) return nf(parseFloat(s));
-  if (/^[0-9-]{4,}$/.test(s) && lang === "ar") return ar(s);
-  return s;
-}
-function pick(o){ return (o && (o[lang] || o.en)) || ""; }
-
-function kpis(){
-  var box = document.getElementById("kpis"); box.innerHTML = "";
-  D.kpis.forEach(function(k, i){
-    var d = document.createElement("div"); d.className = "kpi";
-    d.style.animationDelay = (i * 70) + "ms";
-    var b = document.createElement("b"); b.textContent = k.fmt === "pct" ? nf(k.value) + "%" : nf(k.value);
-    var s = document.createElement("span"); s.textContent = pick(k.label) + (pick(k.hint) ? " · " + pick(k.hint) : "");
-    d.appendChild(b); d.appendChild(s); box.appendChild(d);
-  });
-}
-
-function series(){
-  var svg = document.getElementById("line"), ax = document.getElementById("axis");
-  svg.innerHTML = ""; ax.innerHTML = "";
-  if (!D.series.length) { document.getElementById("h-series").textContent = ""; return; }
-  var vals = D.series.map(function(p){ return p.v; });
-  var max = Math.max.apply(null, vals), min = 0, n = D.series.length;
-  var W = 640, H = 210, pad = 10;
-  function X(i){ return n === 1 ? W / 2 : pad + i * (W - pad * 2) / (n - 1); }
-  function Y(v){ return H - pad - (v - min) / (max - min || 1) * (H - pad * 2); }
-  var pts = D.series.map(function(p, i){ return X(i) + "," + Y(p.v); });
-  var defs = '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0" stop-color="#eccf75" stop-opacity=".32"/><stop offset="1" stop-color="#eccf75" stop-opacity="0"/></linearGradient></defs>';
-  var area = defs + '<path class="a" d="M' + pts.join(" L") + " L" + X(n - 1) + "," + H + " L" + X(0) + "," + H + ' Z"/>';
-  var path = '<path class="p" d="M' + pts.join(" L") + '"/>';
-  var dots = D.series.map(function(p, i){
-    return '<circle cx="' + X(i) + '" cy="' + Y(p.v) + '" r="3" style="animation-delay:' + (600 + i * 40) + 'ms"><title>' +
-      p.k + ": " + nf(p.v) + "</title></circle>";
-  }).join("");
-  svg.innerHTML = area + path + dots;
-  var wide = window.innerWidth > 620;
-  var step = Math.max(1, Math.round(n / (wide ? 6 : 3)));
-  D.series.forEach(function(p, i){
-    var last = i === n - 1, first = i === 0, mid = i % step === 0;
-    if (!(first || last || (mid && (wide || i === Math.round((n - 1) / 2))))) return;
-    var sp = document.createElement("span");
-    if (!wide && !first && !last) sp.className = "mid";
-    sp.textContent = p.k; ax.appendChild(sp);
-  });
-}
-
-function slices(){
-  var box = document.getElementById("slices"); box.innerHTML = "";
-  var tot = D.slices.reduce(function(a, b){ return a + b.v; }, 0) || 1;
-  D.slices.forEach(function(s, i){
-    var row = document.createElement("div"); row.className = "slice";
-    var dot = document.createElement("span"); dot.className = "dot"; dot.style.background = COLOURS[i % COLOURS.length];
-    var nm = document.createElement("span"); nm.textContent = s.k;
-    var v = document.createElement("span"); v.className = "v"; v.textContent = nf(s.v) + " · " + Math.round(s.v / tot * 100) + "%";
-    row.appendChild(dot); row.appendChild(nm); row.appendChild(v); box.appendChild(row);
-  });
-}
-
-function bars(){
-  var box = document.getElementById("bars"); box.innerHTML = "";
-  var max = Math.max.apply(null, D.bars.map(function(b){ return b.v; })) || 1;
-  D.bars.forEach(function(b, i){
-    var row = document.createElement("div"); row.className = "bar";
-    var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = b.k; nm.title = b.k;
-    var tr = document.createElement("span"); tr.className = "track";
-    var fl = document.createElement("span"); fl.className = "fill";
-    fl.style.background = "linear-gradient(90deg," + COLOURS[i % COLOURS.length] + ",rgba(255,255,255,.35))";
-    tr.appendChild(fl);
-    var val = document.createElement("span"); val.className = "val"; val.textContent = nf(b.v);
-    row.appendChild(nm); row.appendChild(tr); row.appendChild(val); box.appendChild(row);
-    setTimeout(function(){ fl.style.width = Math.max(3, b.v / max * 100) + "%"; }, 60 + i * 70);
-  });
-}
-
-function table(){
-  var th = document.getElementById("thead"), tb = document.getElementById("tbody");
-  th.innerHTML = ""; tb.innerHTML = "";
-  D.table.cols.forEach(function(c){
-    var e = document.createElement("th"); e.textContent = pick(c.label); th.appendChild(e);
-  });
-  D.table.rows.forEach(function(r, i){
-    var tr = document.createElement("tr"); tr.style.animationDelay = (i * 40) + "ms";
-    r.forEach(function(c){ var td = document.createElement("td"); td.textContent = cell(c); tr.appendChild(td); });
-    tb.appendChild(tr);
-  });
-}
-
-function apply(){
-  var two = document.getElementById("two"), one = document.getElementById("one");
-  if (D.series.length < 2) { document.getElementById("c-series").style.display = "none"; }
-  else { document.getElementById("c-series").style.display = ""; }
-  if (!D.slices.length) { document.getElementById("c-slices").style.display = "none"; }
-  else { document.getElementById("c-slices").style.display = ""; }
-  if (D.series.length < 2 || !D.slices.length) { two.style.gridTemplateColumns = "1fr"; }
-  else { two.style.gridTemplateColumns = ""; }
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  document.getElementById("lang").textContent = T[lang].lang;
-  document.getElementById("mark").textContent = T[lang].mark;
-  document.getElementById("title").textContent = lang === "ar" ? ar(pick(D.title)) : pick(D.title);
-  document.getElementById("sub").textContent = lang === "ar" ? ar(pick(D.sub)) : pick(D.sub);
-  document.getElementById("h-series").innerHTML = T[lang].series + "<em>" + pick(D.measure_label) + "</em>";
-  document.getElementById("h-slices").textContent = T[lang].slices;
-  document.getElementById("h-bars").innerHTML = T[lang].bars + "<em>" + pick(D.bars_label) + "</em>";
-  document.getElementById("h-table").textContent = T[lang].table;
-  document.getElementById("foot").innerHTML = T[lang].foot;
-  kpis(); series(); slices(); bars(); table();
-}
-
-document.getElementById("lang").addEventListener("click", function(){
-  lang = lang === "ar" ? "en" : "ar";
-  try { localStorage.setItem("dash_lang", lang); } catch (e) {}
-  apply();
-});
-apply();
+/*__DASHBOARD_JS__*/
 </script>
 </body>
 </html>
 """
 
 
+# The dashboard's client script is TypeScript: ui/src/dashboard.ts, compiled to
+# ui/dist/dashboard.js by `npm run build` in ui/. CI typechecks it, rebuilds it and fails if
+# either the build or this generated page drifts from the source. A missing build is a loud
+# error, not a page with no script in it.
+UI_DIST = os.path.join(ROOT, "ui", "dist", "dashboard.js")
+
+
+def _dashboard_js() -> str:
+    try:
+        with open(UI_DIST, encoding="utf-8") as fh:
+            return fh.read()
+    except FileNotFoundError as exc:  # pragma: no cover - CI builds before it generates
+        raise SystemExit(
+            "ui/dist/dashboard.js is missing: run `npm ci && npm run build` in ui/ first"
+        ) from exc
+
+
 def main():
     spec = json.load(open(SPEC, encoding="utf-8"))
     data = build(spec)
-    html = render(data).replace("__TITLE__", data["title"]["en"])
+    html = render(data).replace("__TITLE__", data["title"]["en"]).replace("/*__DASHBOARD_JS__*/", _dashboard_js())
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(html)
